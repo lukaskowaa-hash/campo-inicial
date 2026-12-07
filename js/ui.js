@@ -35,10 +35,12 @@ addEventListener('keydown', e => {
   if (t === 'z') setAuto(!auto);
 });
 addEventListener('keyup', e => { keys[keyOf(e)] = 0; });
-addEventListener('blur', () => { for (const t in keys) keys[t] = 0; mouseDown = false; });
+let refocus = false;   // primeiro clique ao voltar para a aba só devolve o foco
+addEventListener('blur', () => { for (const t in keys) keys[t] = 0; mouseDown = false; refocus = true; });
+document.addEventListener('visibilitychange', () => { if (document.hidden) refocus = true; });
 c.addEventListener('contextmenu', e => e.preventDefault());
 c.addEventListener('pointermove', e => { const r = c.getBoundingClientRect(); mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top; });
-c.addEventListener('pointerdown', e => { c.focus(); if (e.button !== 0 || p.dead) return; const r = c.getBoundingClientRect(); mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top; mouseDown = true; if (auto) setAuto(false); aimMouse(); basic(); });
+c.addEventListener('pointerdown', e => { c.focus(); if (refocus) { refocus = false; return; } if (e.button !== 0 || p.dead) return; const r = c.getBoundingClientRect(); mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top; mouseDown = true; if (auto) setAuto(false); aimMouse(); basic(); });
 addEventListener('pointerup', () => { mouseDown = false; }); addEventListener('pointercancel', () => { mouseDown = false; });
 $('autob').addEventListener('click', () => { setAuto(!auto); c.focus(); });
 
