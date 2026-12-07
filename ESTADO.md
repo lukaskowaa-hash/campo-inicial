@@ -4,6 +4,7 @@ Atualizado em 05/12/2026.
 
 ## O jogo
 - ARPG isométrico de navegador, placeholder em preto e branco (arte vem depois, tudo é provisório). Mescla de MapleStory, Path of Exile, Last Epoch e Pokeidle.
+- No ar: https://campo-inicial-kowa.vercel.app (GitHub lukaskowaa-hash/campo-inicial, branch main; cada push publica sozinho na Vercel). O GitHub é a versão oficial.
 - Ligar: clique duas vezes em **Ligar Jogo.command** (porta 3001 + link da internet via cloudflared). Sozinho: abrir `index.html`. O progresso fica salvo no navegador.
 - Código: `js/data.js` (todos os números, mapas, mobs, itens, NPCs, missões), `js/game.js` (lógica e desenho), `js/ui.js` (janelas, HUD, teclas), `server.js` (só serve arquivos).
 - Teclas: WASD, clique/segurar ataca, Espaço dodge (mana), Q/E poções, F fala, C atributos, K skills, I inventário, J missões, M mapa, Z caça automática, 1/2 skills, R renasce.
