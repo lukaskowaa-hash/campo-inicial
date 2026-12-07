@@ -15,7 +15,7 @@ function logGain(txt) {
   while ($('log').children.length > 7) $('log').firstChild.remove();
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 600); }, 4000);
 }
-function setAuto(v) { if (p.dead && v) return; auto = v; manualT = 9; $('autob').setAttribute('aria-pressed', String(v)); toast(v ? 'Caça automática ligada' : 'Caça automática desligada', 1.2); }
+function setAuto(v) { if (p.dead && v) return; auto = v; manualT = 9; p.fleeing = false; $('autob').setAttribute('aria-pressed', String(v)); toast(v ? 'Caça automática ligada' : 'Caça automática desligada', 1.2); }
 
 // ================= ENTRADA =================
 const KEY = { KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', ArrowUp: 'w', ArrowLeft: 'a', ArrowDown: 's', ArrowRight: 'd', KeyK: 'k', KeyC: 'c', KeyR: 'r', KeyZ: 'z', KeyI: 'i', KeyQ: 'q', KeyE: 'e', KeyF: 'f', KeyJ: 'j', KeyM: 'm', Space: 'space', Escape: 'esc', Digit1: '1', Digit2: '2', Numpad1: '1', Numpad2: '2' };
@@ -29,24 +29,24 @@ addEventListener('keydown', e => {
   if (t === 'r' && p.dead) revive();
   if (t === 'c') toggleWin('sw'); if (t === 'k') toggleWin('kw'); if (t === 'i') toggleWin('iw'); if (t === 'j') toggleWin('jw'); if (t === 'm') toggleWin('mw');
   if (t === 'q') usePot('hp'); if (t === 'e') usePot('mp'); if (t === 'f') talk();
-  if (t === '1' || t === '2') { manualT = 0; useSlot(t); }
-  if (t === 'space') { e.preventDefault(); dash(); }
-  if (t === 'esc') closeAll();
+  if (t === '1' || t === '2') { if (auto) setAuto(false); useSlot(t); }
+  if (t === 'space') { e.preventDefault(); if (auto) setAuto(false); dash(); }
+  if (t === 'esc') { if (tpGo) { tpGo = null; toast('Viagem cancelada', 1.2); } closeAll(); }
   if (t === 'z') setAuto(!auto);
 });
 addEventListener('keyup', e => { keys[keyOf(e)] = 0; });
 addEventListener('blur', () => { for (const t in keys) keys[t] = 0; mouseDown = false; });
 c.addEventListener('contextmenu', e => e.preventDefault());
 c.addEventListener('pointermove', e => { const r = c.getBoundingClientRect(); mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top; });
-c.addEventListener('pointerdown', e => { c.focus(); if (e.button !== 0 || p.dead) return; const r = c.getBoundingClientRect(); mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top; mouseDown = true; aimMouse(); basic(); });
+c.addEventListener('pointerdown', e => { c.focus(); if (e.button !== 0 || p.dead) return; const r = c.getBoundingClientRect(); mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top; mouseDown = true; if (auto) setAuto(false); aimMouse(); basic(); });
 addEventListener('pointerup', () => { mouseDown = false; }); addEventListener('pointercancel', () => { mouseDown = false; });
 $('autob').addEventListener('click', () => { setAuto(!auto); c.focus(); });
 
 // ================= JANELAS =================
-const WINS = ['sw', 'kw', 'iw', 'jw', 'mw', 'shw', 'dlg'];
-let shopMode = null, tpMode = false;
+const WINS = ['sw', 'kw', 'iw', 'jw', 'mw', 'gw', 'shw', 'dlg'];
+let shopMode = null;
 function toggleWin(id, on) { const el = $(id); const v = on === undefined ? !el.classList.contains('on') : on; el.classList.toggle('on', v);
-  if (!v && id === 'shw') shopMode = null; if (!v && id === 'mw') tpMode = false; dirty = true; render(); c.focus(); }
+  if (!v && id === 'shw') shopMode = null; dirty = true; render(); c.focus(); }
 function closeAll() { for (const id of WINS) toggleWin(id, false); }
 document.addEventListener('click', e => { const b = e.target.closest('[data-close]'); if (b) toggleWin(b.dataset.close, false); });
 
@@ -73,7 +73,7 @@ function findItem(uid) {
 }
 const CELL = 30;
 function gridHtml(g, where) {
-  let h = `<div class="grid" style="width:${g.w * CELL + 2}px;height:${g.h * CELL + 2}px">`;
+  let h = `<div class="grid" data-grid="${where}" style="width:${g.w * CELL + 2}px;height:${g.h * CELL + 2}px">`;
   for (const e of g.items) { const B = BASES[e.it.base], [w, hh] = SIZE[B.slot];
     h += `<button type="button" class="it ${B.use ? 'u-' + B.use : ''} q${e.it.q ?? ''}" data-tipitem="${e.it.uid}" data-where="${where}" style="left:${e.x * CELL + 1}px;top:${e.y * CELL + 1}px;width:${w * CELL - 2}px;height:${hh * CELL - 2}px">${esc(B.ic)}${e.it.n > 1 ? `<b>${e.it.n}</b>` : ''}${e.it.q >= 2 ? `<i>${e.it.q === 3 ? '**' : '*'}</i>` : ''}</button>`; }
   return h + '</div>';
@@ -107,7 +107,7 @@ function render() {
   // ---- inventário (I) ----
   if ($('iw').classList.contains('on')) {
     const A = S.autopot;
-    $('iwb').innerHTML = `<div class="eqrow">${EQUIP_SLOTS.map(s => { const it = p.eq[s]; return `<div class="eqs"><small>${SLOT_NAME[s]}</small>${it ? `<button type="button" class="it q${it.q}" data-tipitem="${it.uid}" data-where="eq" data-slot="${s}">${esc(BASES[it.base].ic)}</button>` : '<span class="vazio"></span>'}</div>`; }).join('')}</div>` +
+    $('iwb').innerHTML = `<div class="eqrow">${EQUIP_SLOTS.map(s => { const it = p.eq[s]; return `<div class="eqs" data-eqslot="${s}"><small>${SLOT_NAME[s]}</small>${it ? `<button type="button" class="it q${it.q}" data-tipitem="${it.uid}" data-where="eq" data-slot="${s}">${esc(BASES[it.base].ic)}</button>` : '<span class="vazio"></span>'}</div>`; }).join('')}</div>` +
       gridHtml(S.inv, 'inv') +
       `<div class="apot"><label><input type="checkbox" data-ap="hp" ${A.hp.on ? 'checked' : ''}> Poção de vida abaixo de <input type="number" min="5" max="95" step="5" data-app="hp" value="${A.hp.pct}">%</label>
        <label><input type="checkbox" data-ap="mp" ${A.mp.on ? 'checked' : ''}> Poção de mana abaixo de <input type="number" min="5" max="95" step="5" data-app="mp" value="${A.mp.pct}">%</label></div>` +
@@ -127,14 +127,14 @@ function render() {
     for (const [a, b] of LINKS) { if (!S.visited.includes(a) || (!S.visited.includes(b) && b !== 'cap2' && !S.visited.includes(a))) continue; const A = WORLD[a], B = WORLD[b]; h += `<line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" stroke="#000" stroke-width="2" ${S.visited.includes(b) ? '' : 'stroke-dasharray="6 6"'}/>`; }
     for (const id in WORLD) { const known = S.visited.includes(id), [wx, wy] = WORLD[id], here = id === S.map;
       if (!known && !LINKS.some(([a, b]) => (a === id && S.visited.includes(b)) || (b === id && S.visited.includes(a)))) continue;
-      const M = MAPS[id], un = known && (id === 'vila' || (S.kills[id] || 0) >= BAL.teleportUnlock);
+      const M = MAPS[id], un = false;
       h += `<g><circle cx="${wx}" cy="${wy}" r="${here ? 22 : 18}" fill="${known ? '#fff' : '#ccc'}" stroke="#000" stroke-width="${here ? 4 : 2}"/><text x="${wx}" y="${wy + 40}" text-anchor="middle" font-size="14" font-weight="700">${known ? esc(M ? M.name : '') : '???'}</text>${known && M ? `<text x="${wx}" y="${wy + 56}" text-anchor="middle" font-size="12">${esc(M.lv)}</text>` : ''}${un ? `<text x="${wx}" y="${wy + 5}" text-anchor="middle" font-size="14">◊</text>` : ''}</g>`; }
     h += '</svg>';
-    if (tpMode) { const opts = S.visited.filter(id => id !== 'vila' && MAPS[id]);
-      h += `<div class="tp">${opts.map(id => { const ok = (S.kills[id] || 0) >= BAL.teleportUnlock; return `<button type="button" data-tp="${id}" ${ok && p.gold >= BAL.teleportFee ? '' : 'disabled'}>${esc(MAPS[id].name)}<small>${ok ? `${BAL.teleportFee} gold` : `${S.kills[id] || 0}/${BAL.teleportUnlock} mobs`}</small></button>`; }).join('') || '<div class="empty">Nenhum mapa conhecido ainda.</div>'}</div>`; }
-    else h += '<div class="mini">◊ = liberado na Pedra de Teleporte da Vila</div>';
+    h += '<div class="mini">Para viajar entre mapas, fale com o Guia de Caçadas na Vila.</div>';
     $('mwb').innerHTML = h;
   }
+  // ---- Guia de Caçadas ----
+  if ($('gw').classList.contains('on')) $('gwb').innerHTML = guideHtml();
   // ---- lojas e baú ----
   if ($('shw').classList.contains('on')) {
     let h = '';
@@ -148,7 +148,7 @@ function render() {
       h += `<div class="tab"><span>Estoque do nível ${S.shopLv}</span><span>Gold: <b>${p.gold}</b></span></div>` + gridHtml(S.shop, 'shop') + '<div class="mini">O estoque muda a cada nível que você sobe.</div>';
     } else if (shopMode === 'bau') {
       $('shh').textContent = 'BAÚ';
-      h += '<div class="tab"><span>Clique para mover entre o baú e o inventário</span></div>' + gridHtml(S.bau, 'bau');
+      h += '<div class="tab"><span>Arraste ou clique para mover entre o baú e o inventário</span></div>' + gridHtml(S.bau, 'bau');
     }
     $('shb').innerHTML = h;
   }
@@ -157,12 +157,13 @@ function render() {
 
 // cliques dentro das janelas
 document.addEventListener('click', e => {
+  if (dragEat) { dragEat = false; return; }
   const t = e.target.closest('button,input'); if (!t) return;
   if (t.dataset.a && p.ap > 0) { p[t.dataset.a]++; p.ap--; recalc(); }
   if (t.dataset.g && p.ssp > 0 && p.gsk[t.dataset.g] < BAL.gskMax) { p.gsk[t.dataset.g]++; p.ssp--; recalc(); }
   if (t.dataset.k) { const d = skDef(t.dataset.k); if (d && p.sp > 0 && p.lv >= d.req && skl(d.id) < d.max) { p.sk[d.id] = skl(d.id) + 1; p.sp--; recalc(); } }
   if (t.dataset.tr) { const id = t.dataset.tr; if (S.track.includes(id)) S.track = S.track.filter(i => i !== id); else if (S.track.length < 3) S.track.push(id); else toast('Você já acompanha 3 missões', 1.4); }
-  if (t.dataset.tp) { const id = t.dataset.tp; if (p.gold >= BAL.teleportFee) { p.gold -= BAL.teleportFee; closeAll(); switchMap(id); } }
+  if (t.dataset.tp) { const id = t.dataset.tp; if (guideOpen(GUIDE.find(g => g.id === id)) && id !== S.map) { closeAll(); tpGo = { id, t: BAL.tpWait }; } }
   if (t.dataset.buy) { const b = t.dataset.buy, n = +t.dataset.n, cost = BASES[b].value * n;
     if (p.gold < cost) toast('Gold insuficiente', 1); else { const it = Object.assign(mkItem(b), { n }); if (gridAdd(S.inv, it)) { p.gold -= cost; } else toast('Inventário cheio', 1); } }
   if (t.dataset.bb) { const i = S.buyback.findIndex(it => it.uid === +t.dataset.bb), it = S.buyback[i], cost = sellPrice(it);
@@ -188,6 +189,69 @@ function itemClick(uid, where, slot) {
     recalc(); }
 }
 
+// ================= GUIA DE CAÇADAS =================
+function guideOpen(g) { if (!g || g.locked) return false; return g.unlock === 'visit' ? S.visited.includes(g.id) : p.lv >= g.unlock; }
+function guideHtml() {
+  return GUIDE.map(g => {
+    if (g.locked) return `<div class="gcard off"><h4>???</h4><p>${esc(g.locked)}</p></div>`;
+    const M = MAPS[g.id], ok = guideOpen(g);
+    const need = g.unlock === 'visit' ? (g.via ? `Chegue andando por ${g.via}` : 'Chegue nele andando') : `Libera no nível ${g.unlock}`;
+    if (!ok && !S.visited.includes(g.id)) return `<div class="gcard off"><h4>??? <span>nível ${esc(M.lv)}</span></h4><p>${need}</p></div>`;
+    const T = MOBT[M.mob], diff = T.lv - p.lv, st = diff <= -5 ? 1 : diff <= -2 ? 2 : diff <= 1 ? 3 : diff <= 3 ? 4 : 5;
+    const n = M.spawns.filter(s => !s.boss).length, w = T.drop, top = Object.keys(w).filter(k => w[k] === Math.max(...Object.values(w)));
+    const drops = top.length === 3 ? 'armas de todas as classes por igual' : 'mais ' + top.map(k => BASES[k].name).join(' e ');
+    const q = Object.keys(S.qs).filter(id => S.qs[id].state === 'active' && (QUESTS[id].kill === M.mob || QUESTS[id].map === g.id)).map(id => QUESTS[id].title);
+    return `<div class="gcard${ok ? '' : ' off'}"><h4>${esc(M.name)} <span>${'★'.repeat(st)}${'☆'.repeat(5 - st)}</span></h4>
+      <p>Nível recomendado <b>${esc(M.lv)}</b> · ${esc(T.name)} nível ${T.lv} · cerca de ${n} no mapa, em bandos de até 3</p>
+      <p>Como atacam: uns ${STYLE_TXT.bote}; outros ${STYLE_TXT.gruda}. O bando vizinho vem junto.</p>
+      ${M.boss ? `<p>Chefe: <b>${esc(MOBT[M.boss].name)}</b> na arena do fim do mapa (ataque em linha, fica furioso com pouca vida).</p>` : ''}
+      <p>Jogadores no mapa agora: <b>${S.map === g.id ? 1 : 0}</b> · drops: ${drops} · você já derrotou ${S.kills[g.id] || 0} aqui${q.length ? ` · missão ativa: ${esc(q.join(', '))}` : ''}</p>
+      <button type="button" data-tp="${g.id}" ${ok && S.map !== g.id ? '' : 'disabled'}>${ok ? (S.map === g.id ? 'Você está aqui' : `Ir para lá (${BAL.tpWait} s)`) : need}</button></div>`;
+  }).join('');
+}
+
+// ================= ARRASTAR ITENS =================
+let drag = null, dragEat = false, tpGo = null;   // tpGo: viagem do Guia em contagem
+document.addEventListener('pointerdown', e => {
+  const b = e.target.closest('.it[data-tipitem]'); if (!b || e.button !== 0) return;
+  const where = b.dataset.where; if (!['inv', 'bau', 'eq'].includes(where)) return;
+  const r = b.getBoundingClientRect(); drag = { b, uid: +b.dataset.tipitem, where, slot: b.dataset.slot, sx: e.clientX, sy: e.clientY, ox: e.clientX - r.left, oy: e.clientY - r.top, g: null };
+});
+addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (!drag.g) { if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) return;
+    drag.g = drag.b.cloneNode(true); drag.g.classList.add('ghost'); const r = drag.b.getBoundingClientRect(); drag.g.style.width = r.width + 'px'; drag.g.style.height = r.height + 'px'; drag.g.style.left = drag.g.style.top = '';
+    document.body.appendChild(drag.g); drag.b.classList.add('dragging'); tip.style.display = 'none'; }
+  drag.g.style.left = (e.clientX - drag.ox) + 'px'; drag.g.style.top = (e.clientY - drag.oy) + 'px';
+});
+addEventListener('pointerup', e => {
+  const d = drag; drag = null; if (!d || !d.g) return;
+  d.g.remove(); d.b.classList.remove('dragging'); dragEat = true; setTimeout(() => { dragEat = false; }, 0);
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  dropItem2(d, under, e.clientX - d.ox, e.clientY - d.oy); dirty = true; render();
+});
+function dropItem2(d, under, left, top) {
+  if (!under) return;
+  const src = d.where === 'eq' ? null : (d.where === 'inv' ? S.inv : S.bau);
+  const entry = src && src.items.find(en => en.it.uid === d.uid), it = d.where === 'eq' ? p.eq[d.slot] : entry && entry.it;
+  if (!it) return;
+  const B = BASES[it.base], [w, h] = SIZE[B.slot];
+  const gEl = under.closest('[data-grid]'), eqEl = under.closest('[data-eqslot]');
+  if (eqEl) { if (d.where === 'inv' && isEquip(it) && B.slot === eqEl.dataset.eqslot) { const sm = shopMode; shopMode = null; itemClick(d.uid, 'inv'); shopMode = sm; } else if (d.where !== 'eq') toast('Esse item não vai nesse lugar', 1); return; }
+  if (gEl && (gEl.dataset.grid === 'inv' || gEl.dataset.grid === 'bau')) {
+    const g = gEl.dataset.grid === 'inv' ? S.inv : S.bau, r = gEl.getBoundingClientRect();
+    const cx = Math.round((left - r.left - 1) / CELL), cy = Math.round((top - r.top - 1) / CELL);
+    // poção em cima da mesma poção: junta a pilha
+    const tgt = g.items.find(en => en !== entry && en.it.base === it.base && B.stack && cx >= en.x - 1 && cx <= en.x + 1 && cy >= en.y - 1 && cy <= en.y + 1);
+    if (tgt && src) { const k = Math.min(it.n, B.stack - tgt.it.n); tgt.it.n += k; it.n -= k; if (!it.n) gridRemove(src, d.uid); return; }
+    if (!gridFits(g, w, h, cx, cy, g === src ? entry : null)) { toast('Não cabe aí', 1); return; }
+    if (g === src) { entry.x = cx; entry.y = cy; return; }
+    if (src) gridRemove(src, d.uid); else { p.eq[d.slot] = null; recalc(); }
+    g.items.push({ it, x: cx, y: cy }); return;
+  }
+  if (under.closest('#shw') && shopMode === 'mercador' && d.where === 'inv') itemClick(d.uid, 'inv');
+}
+
 // ================= NPCs: conversa =================
 function say(name, text, buttons) {
   $('dlgh').textContent = name; $('dlgt').textContent = text; $('dlgb').innerHTML = '';
@@ -198,7 +262,7 @@ const closeBtn = ['Ok', '', () => toggleWin('dlg', false)];
 function openFn(fn) {
   toggleWin('dlg', false);
   if (fn === 'mercador' || fn === 'ferreiro' || fn === 'bau') { if (fn === 'ferreiro' && S.shopLv !== p.lv) restock(); shopMode = fn; toggleWin('shw', true); toggleWin('iw', true); }
-  if (fn === 'teleporte') { tpMode = true; toggleWin('mw', true); }
+  if (fn === 'guia') toggleWin('gw', true);
 }
 function restock() {
   S.shop = mkGrid(12, 6); S.shopLv = p.lv; const own = p.cls;
@@ -259,6 +323,7 @@ const tC = {}; const setT = (id, cls, on) => { const k = id + cls; if (tC[k] ===
 function hud(force) {
   const st = p.st;
   setT('autob', 'wait', auto && manualT < 2);
+  setT('lowhp', 'on', !p.dead && p.hp < st.maxHp * BAL.lowHp);
   setH('dsh', p.dashCd / BAL.dashCd * 100);
   setT('dsh', 'off', !p.gsk.esq || p.mp < st.dashCost);
   for (const [id, b] of [['potq', 'hp'], ['pote', 'mp']]) setH(id, p.potCd / BAL.potCd * 100);
@@ -279,13 +344,16 @@ function hud(force) {
 }
 
 // ================= LAÇO =================
-let last = performance.now(), saveT = 0;
+let last = performance.now(), saveT = 0, lastTp = performance.now();
 function loop(n) {
   let dt = Math.min((n - last) / 1000, .05); last = n;
   if (stop > 0) { stop -= dt; dt = 0; }
   if (started >= 0) started += dt;
   update(started >= 0 ? dt : 0); draw(n);
   if (dirty) render(); else hud();
+  if (tpGo) { if (p.dead) tpGo = null; else { const before = Math.ceil(tpGo.t); tpGo.t -= (n - lastTp) / 1000; const now = Math.ceil(tpGo.t);
+      if (tpGo.t <= 0) { const id = tpGo.id; tpGo = null; switchMap(id); } else if (now !== before || !$('toast').classList.contains('on')) toast(`Indo para ${MAPS[tpGo.id].name} em ${now} s · Esc cancela`, 1.2); } }
+  lastTp = n;
   if (toastT > 0) { toastT -= dt || .016; if (toastT <= 0) $('toast').classList.remove('on'); }
   saveT += dt; if (saveT > 10) { saveT = 0; save(); }
   requestAnimationFrame(loop);

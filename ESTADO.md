@@ -19,3 +19,7 @@ Skills gerais (Esquiva, Regen de Vida, Regen de Mana): 1 ponto por nível do 2 a
 2. Online: grupo (até 4, bônus 12/30/40%, janela de 5 níveis), troca direta, casa de leilão (taxa 15%). O Quadro do Mercado só avisa por enquanto.
 3. 2º job (instrutores no nível 30) — falta desenhar.
 4. Arte: tudo é placeholder; nada gerado ainda.
+
+## 07/12/2026
+- Cidade é um hub: o Guia de Caçadas leva para cada mapa (10 s de contagem). Pedra de Teleporte e portais da cidade saíram.
+- Pendente para o online: grupo viajando junto, contador real de jogadores, regra de crédito (EXP por dano, drop para quem deu mais dano).

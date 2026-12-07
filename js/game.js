@@ -66,7 +66,7 @@ function itemLines(it) {
   const B = BASES[it.base], L = [itemName(it)];
   if (B.slot === 'arma') { L.push(`Dano ${it.st.dmg[0]}–${it.st.dmg[1]} · ${B.kind === 'bow' ? 'à distância' : 'corpo a corpo'}`); if (B.cls) L.push(`Skills de ${CLS[B.cls].name}`); for (const a of it.afx || []) L.push(AFX[a.k].fmt(a.v)); }
   else if (it.st) { if (it.prof && it.prof !== 'todos') L.push(`Perfil ${CLS[it.prof].name}`); for (const k in it.st) L.push(STAT[k].fmt(it.st[k])); }
-  else if (B.use === 'hp') L.push(`Cura ${BAL.potHeal} de vida (Q)`); else if (B.use === 'mp') L.push(`Recupera ${BAL.mpHeal} de mana (E)`); else if (B.use === 'perg') L.push(`Volta para a Vila (${BAL.scrollChannel}s parado)`);
+  else if (B.use === 'hp') L.push(`Cura ${BAL.potNow} na hora e mais ${BAL.potHot} em ${BAL.potHotT} s (Q)`); else if (B.use === 'mp') L.push(`Recupera ${BAL.mpHeal} de mana (E)`); else if (B.use === 'perg') L.push(`Volta para a Vila (${BAL.scrollChannel}s parado)`);
   if (it.il) L.push(`Nível do item ${it.il}`);
   return L;
 }
@@ -167,13 +167,14 @@ function rollDmg(mult) {
 }
 function meleeTargets(reach, arc, n) {
   const out = [];
-  for (const m of mobs()) { if (m.born > 0) continue; const d = Math.hypot(m.x - p.x, m.y - p.y);
+  for (const m of mobs()) { if (m.born > 0 || m.state === 'back') continue; const d = Math.hypot(m.x - p.x, m.y - p.y);
     if (d <= reach + m.r && Math.abs(angDiff(Math.atan2(m.y - p.y, m.x - p.x), p.dir)) <= arc / 2 + .2) out.push([d, m]); }
   return out.sort((a, b) => a[0] - b[0]).slice(0, n).map(e => e[1]);
 }
 function damageMob(m, dmg, crit, kb, big) {
   if (m.dis > 0) dmg *= 1.2; dmg = Math.max(1, Math.round(dmg));
-  m.hp -= dmg; m.flash = .12; if (m.state === 'idle' || m.state === 'back') aggro(m);
+  if (m.state === 'back') { float(m.x, m.y, 'imune', false, 'info'); return; }
+  m.hp -= dmg; m.flash = .12; if (m.state === 'idle') aggro(m);
   if (kb && !m.boss) { const ka = Math.atan2(m.y - p.y, m.x - p.x), v = KB(kb); m.kx = Math.cos(ka) * v; m.ky = Math.sin(ka) * v; }
   float(m.x, m.y, String(dmg), crit || big, 'dmg'); if (big) stop = Math.max(stop, .04); shake = Math.max(shake, big ? 2.5 : 1);
   if (m.hp <= 0) killMob(m);
@@ -183,7 +184,6 @@ function killMob(m) {
   const T = MOBT[m.type]; m.sp.mob = null;
   m.sp.t = m.boss ? BOSS.respawn : map.respawn[0] + Math.random() * (map.respawn[1] - map.respawn[0]);
   stats.kills++; S.kills[map.id] = (S.kills[map.id] || 0) + 1;
-  if (S.kills[map.id] === BAL.teleportUnlock && !map.city) { logGain(`${map.name} liberado na Pedra de Teleporte`); }
   fx.push({ x: m.x, y: m.y, t: 0, pop: 1 });
   if (m.boss) bossReward(m); else { gainXp(T.xp); drop(m, T); }
   for (const id in S.qs) { const Q = QUESTS[id], st = S.qs[id]; if (st.state === 'active' && Q.kill === m.type && st.k < Q.n) { st.k++; if (st.k >= Q.n) toast(`Missão completa: ${Q.title}`, 2.4); } }
@@ -262,7 +262,7 @@ function usePot(kind, quiet) {
   if (kind === 'hp' && p.hp >= p.st.maxHp) return false; if (kind === 'mp' && p.mp >= p.st.maxMp) return false;
   if (!gridTake(S.inv, base)) { if (!quiet) toast(`Sem ${BASES[base].name}`, 1); return false; }
   p.potCd = BAL.potCd;
-  if (kind === 'hp') { const h = Math.min(BAL.potHeal, p.st.maxHp - p.hp); p.hp += h; float(p.x, p.y, '+' + Math.round(h) + ' HP', false, 'heal'); }
+  if (kind === 'hp') { const h = Math.min(BAL.potNow, p.st.maxHp - p.hp); p.hp += h; p.hotT = BAL.potHotT; float(p.x, p.y, '+' + Math.round(h + BAL.potHot) + ' HP', false, 'heal'); }
   else { const h = Math.min(BAL.mpHeal, p.st.maxMp - p.mp); p.mp += h; float(p.x, p.y, '+' + Math.round(h) + ' MP', false, 'mp'); }
   uiDirty(); return true;
 }
@@ -273,6 +273,7 @@ function useScroll() {
   p.chan = BAL.scrollChannel; toast('Lendo o pergaminho... não tome dano', BAL.scrollChannel);
 }
 function hurt(n, from, lunge) {
+  const why = `${MOBT[from.type] ? MOBT[from.type].name : 'mob'} · ${lunge ? 'bote' : 'encostada'}`;
   if (Math.random() < p.st.dodge) { p.inv = .2; float(p.x, p.y, 'esquiva', false, 'info'); return; }
   if (from.dis > 0) n *= .8;
   n -= p.st.def; n = Math.max(1, Math.round(n));
@@ -284,12 +285,12 @@ function hurt(n, from, lunge) {
   if (p.hp <= 0) {
     p.dead = true; p.kx = p.ky = 0; stats.deaths++; if (auto && !SIM) setAuto(false);
     const loss = Math.round(xpNeed() * BAL.deathXpLoss), lost = Math.min(p.xp, loss); p.xp -= lost;
-    toast(lost > 0 ? `Você morreu · -${lost} EXP · aperte R para renascer` : 'Você morreu · aperte R para renascer', 99);
+    toast(`Morreu para ${why} · ${n} de dano` + (lost > 0 ? ` · -${lost} EXP` : '') + ' · aperte R para renascer', 99);
   }
 }
 function revive() {
   p.dead = false; p.hp = Math.round(p.st.maxHp * .5); p.mp = Math.round(p.st.maxMp * .5); p.inv = 1.5;
-  for (const m of mobs()) if (m.state !== 'idle') m.state = 'back';
+  for (const m of mobs()) if (m.state !== 'idle') giveUp(m);
   if (S.cityReached) switchMap('vila'); else { p.x = map.start.x; p.y = map.start.y; snapCam(); }
   toast('Você renasceu', 2);
 }
@@ -335,7 +336,13 @@ function switchMap(id, at) {
 
 // ================= CAÇA AUTOMÁTICA =================
 function autoPilot() {
-  const all = mobs().filter(m => m.born <= 0);
+  // sem poção e com pouca vida: para de caçar e corre para a área segura até se recuperar
+  const pots = gridCount(S.inv, S.autopot.hp.item), hpPct = p.hp / p.st.maxHp;
+  if (!p.fleeing && !pots && hpPct < BAL.autoFlee && !map.city) { p.fleeing = true; toast('Sem poção · o automático foi se recuperar na área segura', 2.4); }
+  if (p.fleeing && (pots || hpPct >= BAL.autoBack)) p.fleeing = false;
+  if (p.fleeing) { const dx = map.start.x - p.x, dy = map.start.y - p.y, d = Math.hypot(dx, dy); return d > map.safe * .5 ? [dx / d, dy / d] : [0, 0]; }
+  // o automático nunca ataca mob voltando para casa (e, no online, mob que outro jogador já está batendo)
+  const all = mobs().filter(m => m.born <= 0 && m.state !== 'back');
   if (!all.length) return [0, 0];
   let tgt = null, best = 1e9;
   for (const m of all) { const d = Math.hypot(m.x - p.x, m.y - p.y); if (d < best) { best = d; tgt = m; } }
@@ -358,19 +365,15 @@ function autoPilot() {
   if (!threat && best > (bow ? 260 : atkR + 20)) { let cb = null, cd = 150; for (const o of map.drops) { const d = Math.hypot(o.x - p.x, o.y - p.y); if (d < cd) { cd = d; cb = o; } } if (cb) { mx = (cb.x - p.x) / cd; my = (cb.y - p.y) / cd; } }
   if (best < atkR + 4) {
     p.dir = Math.atan2(uy, ux);
-    if (p.cls && classWeapon()) { const near = r => all.filter(m => Math.hypot(m.x - p.x, m.y - p.y) < r);
-      for (const d of SK[p.cls]) { if (d.passive || !skl(d.id) || p.cd[d.id] > 0) continue; let ok = false;
-        if (d.id === 'pesado' || d.id === 'duplo' || d.id === 'veneno') ok = true;
-        if (d.id === 'largo') ok = near(70).length >= 2; if (d.id === 'empurrao') ok = near(55).length > 0;
-        if (d.id === 'desor') ok = near(95).length >= 2 || near(95).some(m => m.state === 'wind');
-        if (ok) { useSlot(d.key); break; } } }
+    // o automático só usa o ataque básico; skills e esquiva ficam para quem joga na mão
     basic();
   }
   const l = Math.hypot(mx, my); return l ? [mx / l, my / l] : [0, 0];
 }
 
 // ================= ATUALIZAÇÃO =================
-function aggro(m) { for (const o of mobs()) if (o.pack === m.pack && (o.state === 'idle' || o.state === 'back') && o.born <= 0) startChase(o); if (m.state === 'idle' || m.state === 'back') startChase(m); }
+function aggro(m) { for (const o of mobs()) if (o.pack === m.pack && o.state === 'idle' && o.born <= 0 && Math.hypot(o.x - m.x, o.y - m.y) < BAL.ai.packCall) startChase(o); if (m.state === 'idle') startChase(m); }
+function giveUp(m) { m.state = 'back'; m.pois = m.poisT = 0; m.dis = 0; m.stun = 0; }
 function startChase(o) { o.state = 'chase'; o.style = o.boss || Math.random() < .5 ? 'bote' : 'gruda'; o.stuck = 0; o.close = false; o.need = BAL.ai.stick[0] + Math.random() * (BAL.ai.stick[1] - BAL.ai.stick[0]); }
 function update(dt) {
   let a = p.dead ? 0 : (keys.d ? 1 : 0) - (keys.a ? 1 : 0), b = p.dead ? 0 : (keys.s ? 1 : 0) - (keys.w ? 1 : 0);
@@ -392,6 +395,7 @@ function update(dt) {
   p.kx *= Math.pow(.001, dt); p.ky *= Math.pow(.001, dt);
   p.x = Math.max(p.s / 2, Math.min(map.w - p.s / 2, p.x)); p.y = Math.max(p.s / 2, Math.min(map.h - p.s / 2, p.y));
   p.inv = Math.max(0, p.inv - dt); p.lastHit += dt; p.potCd = Math.max(0, p.potCd - dt);
+  if (p.hotT > 0 && !p.dead) { const k = Math.min(dt, p.hotT); p.hotT -= k; p.hp = Math.min(p.st.maxHp, p.hp + BAL.potHot / BAL.potHotT * k); }
   if (!p.dead) { if (p.hp < p.st.maxHp && p.lastHit >= BAL.oocDelay) p.hp = Math.min(p.st.maxHp, p.hp + p.st.maxHp * p.st.regenHp * dt);
     p.mp = Math.min(p.st.maxMp, p.mp + p.st.regenMp * dt); }
   sw.t = Math.max(0, sw.t - dt); shake = Math.max(0, shake - dt * 24);
@@ -406,7 +410,7 @@ function update(dt) {
 
   for (let i = arrows.length - 1; i >= 0; i--) {
     const ar = arrows[i]; ar.x += ar.vx * dt; ar.y += ar.vy * dt; ar.life -= dt; let hit = null;
-    for (const m of mobs()) if (m.born <= 0 && Math.hypot(m.x - ar.x, m.y - ar.y) < m.r + 6) { hit = m; break; }
+    for (const m of mobs()) if (m.born <= 0 && m.state !== 'back' && Math.hypot(m.x - ar.x, m.y - ar.y) < m.r + 6) { hit = m; break; }
     if (hit) { if (ar.pois) { for (const m of mobs()) if (m.born <= 0 && Math.hypot(m.x - hit.x, m.y - hit.y) < 70) { m.pois = ar.dmg * ar.pois / 3; m.poisT = 3; if (m.state === 'idle') aggro(m); } if (!SIM) fx.push({ x: hit.x, y: hit.y, t: 0, ring: 1, pois: 1 }); }
       damageMob(hit, ar.dmg, ar.crit, 15); arrows.splice(i, 1); continue; }
     if (ar.life <= 0 || ar.x < 0 || ar.y < 0 || ar.x > map.w || ar.y > map.h) arrows.splice(i, 1);
@@ -422,8 +426,8 @@ function update(dt) {
       if (m.hp <= 0) { killMob(m); continue; } }
     const dp = Math.hypot(p.x - m.x, p.y - m.y);
     if (!p.dead && m.state === 'idle' && dp < A.sight && m.born <= 0) aggro(m);
-    if (m.state === 'chase' && !m.boss && (p.dead || dp > A.lose || Math.hypot(m.x - m.cx, m.y - m.cy) > A.lose * 1.8)) m.state = 'back';
-    if (m.boss && m.state === 'chase' && (p.dead || Math.hypot(p.x - map.arena.x, p.y - map.arena.y) > map.arena.r + 150)) m.state = 'back';
+    if (m.state === 'chase' && !m.boss && (p.dead || dp > A.lose || Math.hypot(m.x - m.cx, m.y - m.cy) > A.home || Math.hypot(m.x - map.start.x, m.y - map.start.y) < map.safe)) giveUp(m);
+    if (m.boss && m.state === 'chase' && (p.dead || Math.hypot(p.x - map.arena.x, p.y - map.arena.y) > map.arena.r + 150)) giveUp(m);
     let gx = m.x, gy = m.y, spd = 0;
     if (m.stun > 0) { }
     else if (m.state === 'chase') {
@@ -439,7 +443,7 @@ function update(dt) {
       if (m.t <= 0) { m.state = 'recover'; m.t = A.recover; }
     } else if (m.state === 'recover') { m.t -= dt; if (m.t <= 0) { m.state = 'chase'; m.lcd = A.lungeCd[0] + Math.random() * (A.lungeCd[1] - A.lungeCd[0]);
         if (m.style === 'gruda') { m.stuck = 0; m.close = false; m.need = A.stick[0] + Math.random() * (A.stick[1] - A.stick[0]); } } }
-    else if (m.state === 'back') { gx = m.hx; gy = m.hy; spd = A.back; if (Math.hypot(gx - m.x, gy - m.y) < 4) { m.state = 'idle'; m.wait = .5; m.hp = m.max; m.pois = m.poisT = 0; m.enr = false; } }
+    else if (m.state === 'back') { gx = m.hx; gy = m.hy; spd = A.back; m.hp = Math.min(m.max, m.hp + m.max * BAL.ai.backRegen * dt); if (Math.hypot(gx - m.x, gy - m.y) < 4) { m.state = 'idle'; m.wait = .5; m.hp = m.max; m.pois = m.poisT = 0; m.enr = false; } }
     else if (!m.boss) {
       if (m.wait > 0) m.wait -= dt;
       else { gx = m.tx; gy = m.ty; spd = A.wander; if (Math.hypot(gx - m.x, gy - m.y) < 3) { m.wait = .4 + Math.random() * 1.2; const a2 = Math.random() * TAU, r = Math.random() * A.roam;
@@ -619,7 +623,7 @@ function draw(n) {
 }
 
 // ================= SALVAR =================
-const SAVE_KEY = 'campo-inicial-save-v1';
+const SAVE_KEY = 'campo-inicial-save-v2';   // v2: save zerado em 07/12/2026
 function save() {
   if (SIM) return;
   try {

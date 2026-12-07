@@ -16,13 +16,13 @@ const BAL = {
   dashCost: 10, dashCostPerPt: 1, dashCd: .5, dashDist: 120, dashTime: .15,
   dmgEvery2Lv: 1, dmgPerPt: 1, critChance: .05, critMult: 1.6,
   apPerLv: 3, sspFrom: 2, sspTo: 10, gskMax: 5, spPerLv: 2, spOnJob: 1,
-  ai: { chase: 140, back: 120, wander: 55, sight: 170, lose: 320, roam: 160,
+  ai: { chase: 140, back: 70, backRegen: .30, wander: 55, sight: 170, lose: 450, home: 700, packCall: 200, roam: 160,
         lungeRange: 100, wind: .45, lungeSpeed: 470, lungeTime: .224, recover: .55, lungeCd: [1.0, 1.8], stick: [2, 4], touchCd: .6 },
   kbTouch: 60, kbLunge: 110, kbSword: 70, stunTouch: .18, stunLunge: .32,
-  potHeal: 20, mpHeal: 20, potCd: 1, magnet: 70, dropLife: 60,
+  potNow: 10, potHot: 10, potHotT: 2, mpHeal: 20, potCd: 2, autoFlee: .30, autoBack: .80, lowHp: .30, magnet: 70, dropLife: 60,
   drop: { pot_hp: .04, pot_mp: .03, arma: .015, armadura: .03 },
   deathXpLoss: .20, zoom: 1.25,
-  scrollChannel: 2.5, teleportUnlock: 30, teleportFee: 20,
+  scrollChannel: 2.5, tpWait: 10,
   invW: 12, invH: 5, buyback: 10, shopSize: 12,
   groupBonus: [0, 0, .12, .30, .40], groupWindow: 5   // para o online (ainda não usado)
 };
@@ -118,10 +118,10 @@ const BOSS = { lungeRange: 300, wind: .9, lungeSpeed: 640, lungeTime: .5, lungeC
 // cols: [x inicial, passo] · rows: linhas dos grupos · size(f): [mín, máx] por grupo conforme avança (f de 0 a 1)
 const MAPS = {
   m1: { name: 'Campo Inicial', lv: '1-5', w: 4000, h: 1300, start: { x: 220, y: 650 }, safe: 700, mob: 'gosma', seed: 13, respawn: [90, 120],
-    cols: [950, 500], rows: [230, 650, 1070], size: f => f < .35 ? [1, 2] : f < .7 ? [2, 3] : [3, 4],
+    cols: [950, 500], rows: [230, 650, 1070], size: f => f < .35 ? [1, 2] : [2, 3],
     portals: [{ x: 3840, y: 650, to: 'm2', warn: 5, label: 'Trilha Sombria' }] },
-  m2: { name: 'Trilha Sombria', lv: '5-10', w: 4000, h: 1500, start: { x: 320, y: 750 }, safe: 650, mob: 'escura', seed: 5, respawn: [45, 70],
-    cols: [1050, 450], rows: [220, 590, 960, 1310], size: f => f < .3 ? [2, 3] : [2, 4],
+  m2: { name: 'Trilha Sombria', lv: '5-10', w: 4000, h: 1500, start: { x: 320, y: 750 }, safe: 650, mob: 'escura', seed: 5, respawn: [35, 55],
+    cols: [1050, 500], rows: [220, 590, 960, 1310], size: f => [2, 3],
     npcs: [{ id: 'guarda', x: 460, y: 640 }],
     portals: [{ x: 110, y: 750, to: 'm1', arrive: { x: 3640, y: 650 }, label: 'Campo Inicial' },
               { x: 3880, y: 750, to: 'm3', needClass: true, label: 'Covil do Rei' }] },
@@ -131,30 +131,37 @@ const MAPS = {
               { x: 2550, y: 400, to: 'vila', needBoss: true, label: 'Vila' }] },
   vila: { name: 'Vila', lv: 'cidade', w: 1800, h: 1400, start: { x: 900, y: 1150 }, safe: 99999, city: true, seed: 3,
     npcs: [{ id: 'mercador', x: 600, y: 700 }, { id: 'ferreiro', x: 1200, y: 700 }, { id: 'bau', x: 760, y: 560 },
-           { id: 'quadro', x: 1040, y: 560 }, { id: 'pedra', x: 900, y: 900 },
+           { id: 'quadro', x: 1040, y: 560 }, { id: 'guia', x: 900, y: 900 },
            { id: 'inst_guerreiro', x: 500, y: 420 }, { id: 'inst_cacador', x: 900, y: 360 }, { id: 'inst_ladino', x: 1300, y: 420 }],
-    portals: [{ x: 160, y: 700, to: 'bosque', label: 'Bosque (10-15)' }, { x: 900, y: 120, to: 'pantano1', label: 'Pântano (15-25)' },
-              { x: 1640, y: 700, to: 'ruinas', label: 'Ruínas (25-30)' }, { x: 1500, y: 1250, locked: 'Capítulo 2 · em breve', label: '???' },
-              { x: 300, y: 1250, to: 'm3', arrive: { x: 2300, y: 400 }, label: 'Covil do Rei' }] },
+    portals: [] },
   bosque: { name: 'Bosque', lv: '10-15', w: 4200, h: 1400, start: { x: 260, y: 700 }, safe: 600, mob: 'musgo', seed: 31, respawn: [60, 90],
-    cols: [950, 450], rows: [200, 560, 920, 1250], size: f => f < .4 ? [2, 3] : [2, 4],
-    portals: [{ x: 100, y: 700, to: 'vila', arrive: { x: 260, y: 700 }, label: 'Vila' }] },
+    cols: [950, 500], rows: [200, 560, 920, 1250], size: f => [2, 3],
+    portals: [{ x: 100, y: 700, to: 'vila', arrive: { x: 900, y: 1010 }, label: 'Vila' }] },
   pantano1: { name: 'Pântano I', lv: '15-20', w: 4200, h: 1400, start: { x: 260, y: 700 }, safe: 600, mob: 'lodo', seed: 41, respawn: [60, 90],
-    cols: [950, 450], rows: [200, 560, 920, 1250], size: f => [2, 4],
-    portals: [{ x: 100, y: 700, to: 'vila', arrive: { x: 900, y: 260 }, label: 'Vila' }, { x: 4080, y: 700, to: 'pantano2', label: 'Pântano II' }] },
+    cols: [950, 500], rows: [200, 560, 920, 1250], size: f => [2, 3],
+    portals: [{ x: 100, y: 700, to: 'vila', arrive: { x: 900, y: 1010 }, label: 'Vila' }] },
   pantano2: { name: 'Pântano II', lv: '20-25', w: 4200, h: 1400, start: { x: 260, y: 700 }, safe: 600, mob: 'lodo2', seed: 51, respawn: [60, 90],
-    cols: [950, 450], rows: [200, 560, 920, 1250], size: f => [2, 4],
-    portals: [{ x: 100, y: 700, to: 'pantano1', arrive: { x: 3950, y: 700 }, label: 'Pântano I' }] },
+    cols: [950, 500], rows: [200, 560, 920, 1250], size: f => [2, 3],
+    portals: [{ x: 100, y: 700, to: 'vila', arrive: { x: 900, y: 1010 }, label: 'Vila' }] },
   ruinas: { name: 'Ruínas', lv: '25-30', w: 4200, h: 1400, start: { x: 260, y: 700 }, safe: 600, mob: 'pedra', seed: 61, respawn: [60, 90],
-    cols: [950, 450], rows: [200, 560, 920, 1250], size: f => [3, 4],
-    portals: [{ x: 100, y: 700, to: 'vila', arrive: { x: 1500, y: 700 }, label: 'Vila' }] }
+    cols: [950, 500], rows: [200, 560, 920, 1250], size: f => [2, 3],
+    portals: [{ x: 100, y: 700, to: 'vila', arrive: { x: 900, y: 1010 }, label: 'Vila' }] }
 };
 // mapa-múndi (M): posição de cada mapa no desenho e ligações
 const WORLD = {
   m1: [80, 330], m2: [230, 330], m3: [380, 330], vila: [530, 330],
   bosque: [530, 170], pantano1: [680, 230], pantano2: [820, 230], ruinas: [680, 430], cap2: [530, 480]
 };
-const LINKS = [['m1', 'm2'], ['m2', 'm3'], ['m3', 'vila'], ['vila', 'bosque'], ['vila', 'pantano1'], ['pantano1', 'pantano2'], ['vila', 'ruinas'], ['vila', 'cap2']];
+const LINKS = [['m1', 'm2'], ['m2', 'm3'], ['m3', 'vila'], ['vila', 'bosque'], ['vila', 'pantano1'], ['vila', 'pantano2'], ['vila', 'ruinas'], ['vila', 'cap2']];
+
+// ---------- Guia de Caçadas ----------
+// como cada mapa entra na lista: 'visit' = chegar nele andando; número = nível mínimo
+const GUIDE = [
+  { id: 'm1', unlock: 'visit' }, { id: 'm2', unlock: 'visit', via: 'Campo Inicial' }, { id: 'm3', unlock: 'visit', via: 'Trilha Sombria' },
+  { id: 'bosque', unlock: 10 }, { id: 'pantano1', unlock: 15 }, { id: 'pantano2', unlock: 20 }, { id: 'ruinas', unlock: 25 },
+  { id: 'cap2', locked: 'Capítulo 2 · em breve' }
+];
+const STYLE_TXT = { bote: 'param e dão um bote em linha (faixa vermelha)', gruda: 'grudam em você e batem de perto antes do bote' };
 
 // ---------- NPCs ----------
 const NPCS = {
@@ -163,7 +170,7 @@ const NPCS = {
   ferreiro: { name: 'Ferreiro', look: 'f', intro: 'Sou o Ferreiro. Tenho armas e equipamentos de todo tipo, e o estoque muda cada vez que você sobe de nível.', opens: 'ferreiro' },
   bau: { name: 'Baú', look: 'bau', intro: 'Seu baú pessoal. O que você guardar aqui fica seguro.', opens: 'bau' },
   quadro: { name: 'Quadro do Mercado', look: 'quadro', intro: 'O quadro do mercado entre jogadores (casa de leilão, taxa de 15%). Ele abre quando o jogo ficar online.' },
-  pedra: { name: 'Pedra de Teleporte', look: 'pedra', intro: `A Pedra de Teleporte leva você aos mapas que já conhece. Cada mapa libera depois de ${BAL.teleportUnlock} mobs derrotados nele.`, opens: 'teleporte' },
+  guia: { name: 'Guia de Caçadas', look: 'pedra', intro: 'Sou o Guia de Caçadas. Conheço cada mapa daqui até as Ruínas: o nível dos mobs, como eles atacam e o que costuma cair. Escolha um mapa liberado e eu te levo até lá, de graça.', opens: 'guia' },
   inst_guerreiro: { name: 'Mestre Bruno', look: 'i', cls: 'guerreiro', intro: 'Sou Mestre Bruno, instrutor dos Guerreiros.' },
   inst_cacador: { name: 'Caçadora Iara', look: 'i', cls: 'cacador', intro: 'Sou Iara, instrutora dos Caçadores.' },
   inst_ladino: { name: 'Lis, a Sombra', look: 'i', cls: 'ladino', intro: 'Sou Lis, instrutora dos Ladinos.' }
