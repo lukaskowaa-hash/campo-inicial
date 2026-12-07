@@ -16,7 +16,7 @@ const BAL = {
   dashCost: 10, dashCostPerPt: 1, dashCd: .5, dashDist: 120, dashTime: .15,
   dmgEvery2Lv: 1, dmgPerPt: 1, critChance: .05, critMult: 1.6,
   apPerLv: 3, sspFrom: 2, sspTo: 10, gskMax: 5, spPerLv: 2, spOnJob: 1,
-  ai: { chase: 140, back: 70, backRegen: .30, wander: 55, sight: 170, lose: 450, home: 700, packCall: 200, roam: 160,
+  ai: { chase: 160, back: 100, backRegen: .30, wander: 55, sight: 170, lose: 700, home: 1100, packCall: 200, roam: 160,
         lungeRange: 100, wind: .45, lungeSpeed: 470, lungeTime: .224, recover: .55, lungeCd: [1.0, 1.8], stick: [2, 4], touchCd: .6 },
   kbTouch: 60, kbLunge: 110, kbSword: 70, stunTouch: .18, stunLunge: .32,
   potNow: 10, potHot: 10, potHotT: 2, mpHeal: 20, potCd: 2, autoFlee: .30, autoBack: .80, lowHp: .30, magnet: 70, dropLife: 60,

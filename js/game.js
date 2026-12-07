@@ -426,7 +426,7 @@ function update(dt) {
       if (m.hp <= 0) { killMob(m); continue; } }
     const dp = Math.hypot(p.x - m.x, p.y - m.y);
     if (!p.dead && m.state === 'idle' && dp < A.sight && m.born <= 0) aggro(m);
-    if (m.state === 'chase' && !m.boss && (p.dead || dp > A.lose || Math.hypot(m.x - m.cx, m.y - m.cy) > A.home || Math.hypot(m.x - map.start.x, m.y - map.start.y) < map.safe)) giveUp(m);
+    if (m.state === 'chase' && !m.boss && (p.dead || dp > A.lose || Math.hypot(m.x - m.cx, m.y - m.cy) > A.home || (Math.hypot(p.x - map.start.x, p.y - map.start.y) < map.safe && Math.hypot(m.x - map.start.x, m.y - map.start.y) < map.safe))) giveUp(m);
     if (m.boss && m.state === 'chase' && (p.dead || Math.hypot(p.x - map.arena.x, p.y - map.arena.y) > map.arena.r + 150)) giveUp(m);
     let gx = m.x, gy = m.y, spd = 0;
     if (m.stun > 0) { }
