@@ -150,8 +150,9 @@ for (const id in MAPS) for (const s of MAPS[id].spawns) if (!s.boss) s.mob = new
 const mobs = () => map.spawns.filter(s => s.mob).map(s => s.mob);
 
 // ================= TELA =================
-const c = document.getElementById('c'), x = c.getContext('2d');
-function fit() { const d = devicePixelRatio || 1; W = innerWidth; H = innerHeight; VH = H - 56; c.width = W * d; c.height = H * d; }
+const c = document.getElementById('c'), x = c.getContext('2d', { alpha: false });
+const DPR = () => Math.min(devicePixelRatio || 1, 1.5);
+function fit() { const d = DPR(); W = innerWidth; H = innerHeight; VH = H - 56; c.width = W * d; c.height = H * d; }
 addEventListener('resize', fit); fit();
 function snapCam() { const s = iso(p.x, p.y); cam.u = s[0]; cam.v = s[1]; }
 function screenToWorld(sx, sy) { const Z = BAL.zoom; return uniso((sx - W / 2) / Z + cam.u, (sy - VH / 2) / Z + cam.v); }
@@ -174,7 +175,7 @@ function damageMob(m, dmg, crit, kb, big) {
   if (m.dis > 0) dmg *= 1.2; dmg = Math.max(1, Math.round(dmg));
   m.hp -= dmg; m.flash = .12; if (m.state === 'idle' || m.state === 'back') aggro(m);
   if (kb && !m.boss) { const ka = Math.atan2(m.y - p.y, m.x - p.x), v = KB(kb); m.kx = Math.cos(ka) * v; m.ky = Math.sin(ka) * v; }
-  float(m.x, m.y, String(dmg), crit || big, 'dmg'); stop = Math.max(stop, big ? .08 : .04); shake = Math.max(shake, big ? 3 : 1.5);
+  float(m.x, m.y, String(dmg), crit || big, 'dmg'); if (big) stop = Math.max(stop, .04); shake = Math.max(shake, big ? 2.5 : 1);
   if (m.hp <= 0) killMob(m);
 }
 function killMob(m) {
@@ -396,7 +397,7 @@ function update(dt) {
   sw.t = Math.max(0, sw.t - dt); shake = Math.max(0, shake - dt * 24);
   { const s = iso(p.x, p.y), f = Math.min(1, dt * 8); cam.u += (s[0] - cam.u) * f; cam.v += (s[1] - cam.v) * f; }
   { const rr = 440, x0 = Math.max(0, Math.floor((p.x - rr) / FOG)), x1 = Math.min(map.FW - 1, Math.floor((p.x + rr) / FOG)), y0 = Math.max(0, Math.floor((p.y - rr) / FOG)), y1 = Math.min(map.FH - 1, Math.floor((p.y + rr) / FOG));
-    for (let fy = y0; fy <= y1; fy++) for (let fx2 = x0; fx2 <= x1; fx2++) if (Math.hypot((fx2 + .5) * FOG - p.x, (fy + .5) * FOG - p.y) < rr) map.seen[fy * map.FW + fx2] = 1; }
+    for (let fy = y0; fy <= y1; fy++) for (let fx2 = x0; fx2 <= x1; fx2++) { const i = fy * map.FW + fx2; if (!map.seen[i] && Math.hypot((fx2 + .5) * FOG - p.x, (fy + .5) * FOG - p.y) < rr) { map.seen[i] = 1; (map.fresh || (map.fresh = [])).push(i); } } }
 
   // respawn (boss só aparece quando você entra na arena)
   for (const sp of map.spawns) { if (sp.mob) continue; sp.t -= dt;
@@ -484,7 +485,7 @@ function update(dt) {
 
 // ================= DESENHO =================
 function draw(n) {
-  const t = n / 1000, Z = BAL.zoom, d = devicePixelRatio || 1;
+  const t = n / 1000, Z = BAL.zoom, d = DPR();
   x.setTransform(d, 0, 0, d, 0, 0); x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
   const shx = shake ? (Math.random() - .5) * shake : 0, shy = shake ? (Math.random() - .5) * shake : 0;
   const camT = () => { x.setTransform(d * Z, 0, 0, d * Z, d * (W / 2 + shx - cam.u * Z), d * (VH / 2 + shy - cam.v * Z)); };
@@ -493,8 +494,9 @@ function draw(n) {
   x.fillStyle = map.city ? '#f4f1ea' : '#fff'; x.fillRect(0, 0, map.w, map.h);
   if (map.city) { x.strokeStyle = '#ddd6c8'; x.lineWidth = 2; x.beginPath(); for (let gx = 0; gx <= map.w; gx += 100) { x.moveTo(gx, 0); x.lineTo(gx, map.h); } for (let gy = 0; gy <= map.h; gy += 100) { x.moveTo(0, gy); x.lineTo(map.w, gy); } x.stroke(); }
   if (map.arena) { x.strokeStyle = '#000'; x.lineWidth = 3; x.setLineDash([12, 10]); x.beginPath(); x.arc(map.arena.x, map.arena.y, map.arena.r, 0, TAU); x.stroke(); x.setLineDash([]); }
-  x.strokeStyle = '#c4c4c4'; x.lineWidth = 1.5;
-  for (const o of map.deco) { if (o.k !== 1 || Math.abs(o.x - p.x) > view || Math.abs(o.y - p.y) > view) continue; x.beginPath(); x.ellipse(o.x, o.y, 6 + o.s * 6, 4 + o.s * 3, o.s * 3, 0, TAU); x.stroke(); }
+  x.strokeStyle = '#c4c4c4'; x.lineWidth = 1.5; x.beginPath();
+  for (const o of map.deco) { if (o.k !== 1 || Math.abs(o.x - p.x) > view || Math.abs(o.y - p.y) > view) continue; const rx = 6 + o.s * 6, a = o.s * 3; x.moveTo(o.x + Math.cos(a) * rx, o.y + Math.sin(a) * rx); x.ellipse(o.x, o.y, rx, 4 + o.s * 3, a, 0, TAU); }
+  x.stroke();
   for (const po of map.portals) {
     const off = po.locked || (po.needBoss && !S.bossDone);
     x.strokeStyle = off ? '#aaa' : '#000'; x.lineWidth = 3; x.beginPath(); x.arc(po.x, po.y, 30, 0, TAU); x.stroke();
@@ -511,11 +513,13 @@ function draw(n) {
     if (f.ring) { x.strokeStyle = f.pois ? '#3a8a2a' : '#000'; x.lineWidth = 2; x.globalAlpha = 1 - f.t / .7; x.beginPath(); x.arc(f.x, f.y, 10 + f.t * 80, 0, TAU); x.stroke(); x.globalAlpha = 1; }
     if (f.spawn) { x.strokeStyle = '#000'; x.lineWidth = 1.5; x.setLineDash([4, 4]); x.globalAlpha = 1 - f.t / .7; x.beginPath(); x.arc(f.x, f.y, 26 - f.t * 22, 0, TAU); x.stroke(); x.setLineDash([]); x.globalAlpha = 1; }
   }
-  x.fillStyle = 'rgba(0,0,0,.18)';
-  for (const m of mobs()) { if (Math.abs(m.x - p.x) > view || Math.abs(m.y - p.y) > view) continue; x.beginPath(); x.arc(m.x, m.y, m.r * (m.born > 0 ? 1 - m.born / .35 : 1), 0, TAU); x.fill(); }
-  for (const o of map.drops) { x.beginPath(); x.arc(o.x, o.y, 5, 0, TAU); x.fill(); }
-  for (const nn of map.npcs) { x.beginPath(); x.arc(nn.x, nn.y, 12, 0, TAU); x.fill(); }
-  if (!p.dead) { x.beginPath(); x.arc(p.x, p.y, 10, 0, TAU); x.fill(); }
+  x.fillStyle = 'rgba(0,0,0,.18)'; x.beginPath();
+  const sh = (cx, cy, r) => { x.moveTo(cx + r, cy); x.arc(cx, cy, r, 0, TAU); };
+  for (const m of mobs()) { if (Math.abs(m.x - p.x) > view || Math.abs(m.y - p.y) > view) continue; sh(m.x, m.y, m.r * (m.born > 0 ? 1 - m.born / .35 : 1)); }
+  for (const o of map.drops) sh(o.x, o.y, 5);
+  for (const nn of map.npcs) sh(nn.x, nn.y, 12);
+  if (!p.dead) sh(p.x, p.y, 10);
+  x.fill();
   x.strokeStyle = '#000'; x.lineWidth = 2.5; x.lineCap = 'round';
   for (const ar of arrows) { const l = Math.hypot(ar.vx, ar.vy); x.beginPath(); x.moveTo(ar.x - ar.vx / l * 14, ar.y - ar.vy / l * 14); x.lineTo(ar.x, ar.y); x.stroke(); if (ar.pois) { x.fillStyle = '#3a8a2a'; x.beginPath(); x.arc(ar.x, ar.y, 3, 0, TAU); x.fill(); } }
   if (!p.dead) { x.fillStyle = '#000'; x.beginPath(); x.arc(p.x + Math.cos(p.dir) * 16, p.y + Math.sin(p.dir) * 16, 2.6, 0, TAU); x.fill(); }
@@ -526,17 +530,19 @@ function draw(n) {
   // ===== de pé, do fundo para a frente =====
   camT();
   for (const f of fx) { if (!f.trail) continue; const s = iso(f.x, f.y); x.globalAlpha = .35 * (1 - f.t / .25); x.fillStyle = '#000'; x.fillRect(s[0] - 8, s[1] - 18, 16, 16); x.globalAlpha = 1; }
+  x.strokeStyle = '#bdbdbd'; x.lineWidth = 1.3; x.beginPath();
+  for (const q2 of map.deco) { if (q2.k !== 0 || Math.abs(q2.x - p.x) > view || Math.abs(q2.y - p.y) > view) continue; const s = iso(q2.x, q2.y);
+    x.moveTo(s[0] - 4, s[1]); x.lineTo(s[0] - 2, s[1] - 6); x.moveTo(s[0], s[1]); x.lineTo(s[0], s[1] - 8); x.moveTo(s[0] + 4, s[1]); x.lineTo(s[0] + 2, s[1] - 6); }
+  x.stroke();
   const list = [];
   for (const m of mobs()) if (Math.abs(m.x - p.x) < view && Math.abs(m.y - p.y) < view) list.push({ z: m.x + m.y, m });
   for (const o of map.drops) list.push({ z: o.x + o.y, o });
-  for (const q2 of map.deco) if (q2.k === 0 && Math.abs(q2.x - p.x) < view && Math.abs(q2.y - p.y) < view) list.push({ z: q2.x + q2.y, q: q2 });
   list.push({ z: p.x + p.y, pl: 1 });
   for (const po of map.portals) list.push({ z: po.x + po.y, po });
   for (const nn of map.npcs) list.push({ z: nn.x + nn.y, npc: nn });
   list.sort((a, b) => a.z - b.z);
   const near = nearNpc();
   for (const e of list) {
-    if (e.q) { const s = iso(e.q.x, e.q.y); x.strokeStyle = '#bdbdbd'; x.lineWidth = 1.3; x.beginPath(); x.moveTo(s[0] - 4, s[1]); x.lineTo(s[0] - 2, s[1] - 6); x.moveTo(s[0], s[1]); x.lineTo(s[0], s[1] - 8); x.moveTo(s[0] + 4, s[1]); x.lineTo(s[0] + 2, s[1] - 6); x.stroke(); continue; }
     if (e.po) { const s = iso(e.po.x, e.po.y), off = e.po.locked || (e.po.needBoss && !S.bossDone); if (e.po.needBoss && !S.bossDone) continue;
       x.fillStyle = off ? '#888' : '#000'; x.textAlign = 'center'; x.font = 'bold 11px ' + FONT; x.fillText(e.po.locked ? 'FECHADO' : 'PORTAL', s[0], s[1] - 24); x.font = '9px ' + FONT; x.fillText('→ ' + e.po.label, s[0], s[1] + 24); continue; }
     if (e.npc) { const nn = e.npc, N = NPCS[nn.id], s = iso(nn.x, nn.y); x.fillStyle = '#fff'; x.strokeStyle = '#000'; x.lineWidth = 2;
@@ -594,8 +600,16 @@ function draw(n) {
   // minimapa em losango
   const mw = Math.min(220, W * .34), ms = mw / ((map.w + map.h) * IA), mh = (map.w + map.h) * IB * ms, mx = 10, my = 10, ox = mx + map.h * IA * ms;
   x.fillStyle = '#000'; x.fillRect(mx - 4, my - 4, mw + 8, mh + 8); x.strokeStyle = '#666'; x.lineWidth = 1; x.strokeRect(mx - 3.5, my - 3.5, mw + 7, mh + 7);
-  x.setTransform(d * ms, 0, 0, d * ms, d * ox, d * my); x.transform(IA, IB, -IA, IB, 0, 0); x.fillStyle = '#fff';
-  for (let fy = 0; fy < map.FH; fy++) for (let fx2 = 0; fx2 < map.FW; fx2++) if (map.seen[fy * map.FW + fx2]) x.fillRect(fx2 * FOG - 1, fy * FOG - 1, FOG + 2, FOG + 2);
+  { const key = mw + '|' + d, cw = Math.ceil(mw * d), ch = Math.ceil(mh * d);
+    let mc = map.mini; const full = !mc || map.miniKey !== key;
+    if (full) { mc = map.mini || (map.mini = document.createElement('canvas')); mc.width = cw; mc.height = ch; map.miniKey = key; }
+    const cells = full ? null : map.fresh;
+    if (full || (cells && cells.length)) { const g = mc.getContext('2d'); g.setTransform(d * ms, 0, 0, d * ms, d * (ox - mx), 0); g.transform(IA, IB, -IA, IB, 0, 0); g.fillStyle = '#fff';
+      const cell = i => { const fy = Math.floor(i / map.FW), fx2 = i % map.FW; g.fillRect(fx2 * FOG - 1, fy * FOG - 1, FOG + 2, FOG + 2); };
+      if (full) { for (let i = 0; i < map.seen.length; i++) if (map.seen[i]) cell(i); } else for (const i of cells) cell(i); }
+    map.fresh = [];
+    x.drawImage(mc, mx, my, cw / d, ch / d); }
+  x.setTransform(d * ms, 0, 0, d * ms, d * ox, d * my); x.transform(IA, IB, -IA, IB, 0, 0);
   const isSeen = (wx, wy) => map.seen[Math.min(map.FH - 1, Math.floor(wy / FOG)) * map.FW + Math.min(map.FW - 1, Math.floor(wx / FOG))];
   x.strokeStyle = '#000'; x.lineWidth = 24; for (const po of map.portals) if (isSeen(po.x, po.y) && !(po.needBoss && !S.bossDone)) { x.beginPath(); x.arc(po.x, po.y, 60, 0, TAU); x.stroke(); }
   for (const nn of map.npcs) if (isSeen(nn.x, nn.y)) { x.fillStyle = '#f2c230'; x.beginPath(); x.arc(nn.x, nn.y, 45, 0, TAU); x.fill(); }

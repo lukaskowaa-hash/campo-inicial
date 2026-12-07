@@ -254,14 +254,16 @@ function chooseClass(cid) {
 
 // ================= HUD =================
 let shownKey = '';
+const hC = {}; const setH = (id, v) => { v = Math.round(v); if (hC[id] === v) return; hC[id] = v; $(id).querySelector('u').style.height = v + '%'; };
+const tC = {}; const setT = (id, cls, on) => { const k = id + cls; if (tC[k] === on) return; tC[k] = on; $(id).classList.toggle(cls, on); };
 function hud(force) {
   const st = p.st;
-  $('autob').classList.toggle('wait', auto && manualT < 2);
-  $('dsh').querySelector('u').style.height = (p.dashCd / BAL.dashCd * 100) + '%';
-  $('dsh').classList.toggle('off', !p.gsk.esq || p.mp < st.dashCost);
-  for (const [id, b] of [['potq', 'hp'], ['pote', 'mp']]) $(id).querySelector('u').style.height = (p.potCd / BAL.potCd * 100) + '%';
+  setT('autob', 'wait', auto && manualT < 2);
+  setH('dsh', p.dashCd / BAL.dashCd * 100);
+  setT('dsh', 'off', !p.gsk.esq || p.mp < st.dashCost);
+  for (const [id, b] of [['potq', 'hp'], ['pote', 'mp']]) setH(id, p.potCd / BAL.potCd * 100);
   if (p.cls) for (const key of ['1', '2']) { const d = SK[p.cls].find(s => s.key === key); const el = $('sk' + key); if (!d) continue; const l = skl(d.id), tot = l ? d.cd(l) : 1;
-    el.querySelector('u').style.height = (l && p.cd[d.id] > 0 ? p.cd[d.id] / tot * 100 : 0) + '%'; }
+    setH('sk' + key, l && p.cd[d.id] > 0 ? p.cd[d.id] / tot * 100 : 0); }
   const tr = S.track.map(id => { const Q = QUESTS[id], s = S.qs[id]; if (!s) return ''; return Q.n ? `${esc(Q.title)} <b>${Math.min(s.k, Q.n)}/${Q.n}</b>${s.k >= Q.n ? ' ✓' : ''}` : esc(Q.title); }).filter(Boolean).join('<br>');
   const k = [p.lv, Math.ceil(p.hp), st.maxHp, Math.floor(p.mp), st.maxMp, p.xp, p.ap, p.sp, p.ssp, gridCount(S.inv, S.autopot.hp.item), gridCount(S.inv, S.autopot.mp.item), p.cls, tr].join('|');
   if (k === shownKey && !force) return; shownKey = k;
