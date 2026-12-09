@@ -15,7 +15,7 @@ function logGain(txt) {
   while ($('log').children.length > 7) $('log').firstChild.remove();
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 600); }, 4000);
 }
-function setAuto(v) { if (p.dead && v) return; auto = v; manualT = 9; p.fleeing = false; $('autob').setAttribute('aria-pressed', String(v)); toast(v ? 'Caça automática ligada' : 'Caça automática desligada', 1.2); }
+function setAuto(v) { if (p.dead && v) return; if (v && !S.autoOk) { toast('O automático libera no Vestíbulo', 1.6); return; } if (v) funnel('automatico'); auto = v; manualT = 9; p.fleeing = false; $('autob').setAttribute('aria-pressed', String(v)); toast(v ? 'Caça automática ligada' : 'Caça automática desligada', 1.2); }
 
 // ================= ENTRADA =================
 const KEY = { KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', ArrowUp: 'w', ArrowLeft: 'a', ArrowDown: 's', ArrowRight: 'd', KeyK: 'k', KeyC: 'c', KeyR: 'r', KeyZ: 'z', KeyI: 'i', KeyQ: 'q', KeyE: 'e', KeyF: 'f', KeyJ: 'j', KeyM: 'm', Space: 'space', Escape: 'esc', Digit1: '1', Digit2: '2', Numpad1: '1', Numpad2: '2' };
@@ -132,7 +132,7 @@ function render() {
       const M = MAPS[id], un = false;
       h += `<g><circle cx="${wx}" cy="${wy}" r="${here ? 22 : 18}" fill="${known ? '#fff' : '#ccc'}" stroke="#000" stroke-width="${here ? 4 : 2}"/><text x="${wx}" y="${wy + 40}" text-anchor="middle" font-size="14" font-weight="700">${known ? esc(M ? M.name : '') : '???'}</text>${known && M ? `<text x="${wx}" y="${wy + 56}" text-anchor="middle" font-size="12">${esc(M.lv)}</text>` : ''}${un ? `<text x="${wx}" y="${wy + 5}" text-anchor="middle" font-size="14">◊</text>` : ''}</g>`; }
     h += '</svg>';
-    h += '<div class="mini">Para viajar entre mapas, fale com o Guia de Caçadas na Vila.</div>';
+    h += '<div class="mini">Para viajar entre mapas, fale com Virgílio no Limbo.</div>';
     $('mwb').innerHTML = h;
   }
   // ---- Guia de Caçadas ----
@@ -299,23 +299,36 @@ function talk() {
 }
 function talkGuarda(N) {
   const g = S.qs.guarda, Q = QUESTS.guarda;
-  if (!g) { say(N.name, `Viajante! As Gosmas Escuras tomaram esta trilha. Elimine ${Q.n} delas e volte aqui. Quem limpa a trilha ganha o direito de escolher um caminho.`, [['Aceitar', '', () => { questStart('guarda'); toggleWin('dlg', false); }], ['Agora não', '', () => toggleWin('dlg', false)]]); return; }
-  if (g.state === 'active' && g.k < Q.n) { say(N.name, `Ainda faltam ${Q.n - g.k} Gosmas Escuras.`, [closeBtn]); return; }
-  if (g.state === 'active') { questDone('guarda'); S.qs.guarda.state = 'reward'; }
-  if (g.state === 'reward' || S.qs.guarda.state === 'reward') {
-    say(N.name, `Você limpou a trilha. Aqui está sua recompensa: ${Q.reward.xp} de EXP. Agora escolha seu caminho. A escolha é para sempre.`,
-      Object.keys(CLS).map(cid => [CLS[cid].name, CLS[cid].desc, () => chooseClass(cid)])); return;
-  }
-  if (!S.bossDone) say(N.name, 'Siga para o leste. No fim da trilha fica o Covil do Rei Gosma. Derrote-o e a Vila estará logo depois.', [closeBtn]);
-  else say(N.name, `Boa caçada, ${CLS[p.cls].name}.`, [closeBtn]);
+  if (!g) { say(N.name, `Este é o Vestíbulo. Aqui correm os que viveram sem escolher lado nenhum, atrás de uma bandeira vazia. Derrote ${Q.n} Porta-bandeiras e volte aqui. Depois eu te mostro a barca.`, [['Aceitar', '', () => { questStart('guarda'); toggleWin('dlg', false); }], ['Agora não', '', () => toggleWin('dlg', false)]]); return; }
+  if (g.state === 'active' && g.k < Q.n) { say(N.name, `Ainda faltam ${Q.n - g.k} Porta-bandeiras.`, [closeBtn]); return; }
+  if (g.state === 'active') { questDone('guarda'); questStart('covil');
+    say(N.name, 'Bom. Siga para leste, até a Margem do Aqueronte. Caronte não leva vivos na barca, então vai ser preciso convencê-lo. Do outro lado fica o Limbo.', [closeBtn]); return; }
+  if (!S.bosses.m3) say(N.name, 'A Margem do Aqueronte fica a leste. Vença Caronte e a barca te leva ao Limbo.', [closeBtn]);
+  else say(N.name, 'Te espero no Limbo.', [closeBtn]);
 }
 function chooseClass(cid) {
-  p.cls = cid; S.qs.guarda.state = 'done';
+  p.cls = cid; funnel('classe');
   const it = mkItem(CLS[cid].wpn, 10, 1); it.afx = [];
   const old = p.eq.arma; p.eq.arma = it; if (old) gridAdd(S.inv, old);
   p.sp += BAL.spOnJob + Math.max(0, p.lv - 10) * BAL.spPerLv; recalc();
-  fx.push({ x: p.x, y: p.y, t: 0, ring: 1 }); questStart('covil');
-  say(NPCS.guarda.name, `Agora você é ${CLS[cid].name}. Tome esta ${BASES[CLS[cid].wpn].name}, já equipada. Aperte K para ver suas skills e siga para o Covil do Rei, no fim da trilha.`, [closeBtn]);
+  fx.push({ x: p.x, y: p.y, t: 0, ring: 1 });
+  say('Virgílio', `Agora você é ${CLS[cid].name}. Tome esta ${BASES[CLS[cid].wpn].name}, já equipada, e aperte K para ver suas skills. ${CLS[cid].inst} tem trabalho para você. Quando quiser descer, fale comigo: eu te levo à Luxúria, o primeiro círculo de verdade. Deixe o automático ligado (Z) e ele caça por você, mesmo com a aba escondida.`, [closeBtn]);
+}
+function onLimbo() {
+  if (p.cls) return;
+  say('Virgílio', 'Este é o Limbo, o único lugar do Inferno sem castigo. Daqui em diante você renasce aqui. Antes de descer, escolha o seu caminho. A escolha é para sempre.',
+    Object.keys(CLS).map(cid => [CLS[cid].name, CLS[cid].desc, () => chooseClass(cid)]));
+}
+function onAutoUnlock() {
+  say('Virgílio', 'Daqui em diante você pode deixar o corpo caçar sozinho. Aperte Z (ou o botão AUTO) e ele luta, pega o que cai e bebe poção. Ele continua mesmo com a aba escondida. Quando voltar, eu te conto o que aconteceu.', [['Entendi', '', () => toggleWin('dlg', false)]]);
+}
+function showReport() {
+  const mins = Math.round((Date.now() - rep.t) / 60000), h = Math.floor(mins / 60), m = mins % 60;
+  const best = rep.items.slice().sort((a, b) => (b.q || 0) - (a.q || 0)).slice(0, 5).map(it => itemName(it));
+  const lines = [`Você ficou fora ${h ? h + ' h ' : ''}${m} min.`, `Condenados derrotados: ${rep.kills}`, `EXP: +${rep.xp.toLocaleString('pt-BR')}${rep.lv ? ` (+${rep.lv} ${rep.lv > 1 ? 'níveis' : 'nível'})` : ''}`, `Gold: +${rep.gold}`];
+  if (best.length) lines.push(`Melhores itens: ${best.join(', ')}`);
+  if (stats.deaths > rep.deaths0) lines.push(`Mortes: ${stats.deaths - rep.deaths0}`);
+  say('Relatório da Volta', lines.join('\n'), [closeBtn]);
 }
 
 // ================= HUD =================
@@ -346,13 +359,32 @@ function hud(force) {
 }
 
 // ================= LAÇO =================
-let last = performance.now(), saveT = 0, lastTp = performance.now();
+// A lógica roda em passos de no máximo 0,05 s. Com a aba escondida o navegador pausa o desenho,
+// então um relógio próprio continua a simulação (com o automático ligado) e recupera o tempo atrasado aos poucos.
+let last = performance.now(), saveT = 0, lastTp = performance.now(), simDebt = 0, simLast = performance.now();
+function simStep(d) { if (started >= 0) started += d; update(started >= 0 ? d : 0); saveT += d; if (saveT > 10) { saveT = 0; save(); } }
+function simCatchUp(budgetMs) {
+  const t0 = performance.now();
+  while (simDebt > 0 && performance.now() - t0 < budgetMs) { const d = Math.min(.05, simDebt); simDebt -= d; simStep(d); }
+}
+setInterval(() => {
+  const now = performance.now();
+  if (!document.hidden) { simLast = now; return; }
+  if (started >= 0 && auto && !p.dead) simDebt += (now - simLast) / 1000;
+  simLast = now; simCatchUp(250);
+}, 1000);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { rep.on = true; rep.t = Date.now(); rep.xp = rep.lv = rep.gold = rep.kills = 0; rep.items = []; rep.deaths0 = stats.deaths; simLast = performance.now(); }
+  else { last = performance.now(); save(); }
+});
 function loop(n) {
   let dt = Math.min((n - last) / 1000, .05); last = n;
+  if (simDebt > 0) { simCatchUp(12); dt = 0; }
   if (stop > 0) { stop -= dt; dt = 0; }
   if (started >= 0) started += dt;
   update(started >= 0 ? dt : 0); draw(n);
   if (dirty) render(); else hud();
+  if (rep.on && simDebt <= 0) { rep.on = false; if (Date.now() - rep.t > 120000 && rep.kills > 0) showReport(); }
   if (tpGo) { if (p.dead) tpGo = null; else { const before = Math.ceil(tpGo.t); tpGo.t -= (n - lastTp) / 1000; const now = Math.ceil(tpGo.t);
       if (tpGo.t <= 0) { const id = tpGo.id; tpGo = null; switchMap(id); } else if (now !== before || !$('toast').classList.contains('on')) toast(`Indo para ${MAPS[tpGo.id].name} em ${now} s · Esc cancela`, 1.2); } }
   lastTp = n;
@@ -369,11 +401,12 @@ recalc(); if (!hadSave) { p.hp = p.st.maxHp; p.mp = p.st.maxMp; }
 snapCam(); $('zone').textContent = map.name;
 $('cont').style.display = hadSave ? '' : 'none';
 $('cont').addEventListener('click', () => { $('start').classList.add('off'); started = 0; c.focus(); });
+const intro = () => { funnel('comecou'); toast('Você acordou perdido na Selva Escura. Clique para atacar os Perdidos.', 5); };
 $('novo').addEventListener('click', () => {
-  if (!hadSave) { $('start').classList.add('off'); started = 0; c.focus(); return; }
+  if (!hadSave) { $('start').classList.add('off'); started = 0; c.focus(); intro(); return; }
   const btn = $('novo'); if (!btn.dataset.sure) { btn.dataset.sure = 1; btn.textContent = 'Clique de novo para apagar o progresso'; return; }
   try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ok */ } location.reload();
 });
 if (!hadSave) $('novo').textContent = 'Começar';
 requestAnimationFrame(loop);
-window.__g = { p, S, BAL, MAPS, MOBT, stats, cam, update, switchMap, mkItem, gridAdd, recalc, get map() { return map; }, talk, chooseClass, questStart, worldToScreen, setSim: v => { SIM = v; } };
+window.__g = { setAuto, simStep, rep, showReport, get simDebt() { return simDebt; }, set simDebt(v) { simDebt = v; }, p, S, BAL, MAPS, MOBT, stats, cam, update, switchMap, mkItem, gridAdd, recalc, get map() { return map; }, talk, chooseClass, questStart, worldToScreen, setSim: v => { SIM = v; } };

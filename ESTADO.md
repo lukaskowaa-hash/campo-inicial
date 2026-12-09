@@ -23,3 +23,8 @@ Skills gerais (Esquiva, Regen de Vida, Regen de Mana): 1 ponto por nível do 2 a
 ## 07/12/2026
 - Cidade é um hub: o Guia de Caçadas leva para cada mapa (10 s de contagem). Pedra de Teleporte e portais da cidade saíram.
 - Pendente para o online: grupo viajando junto, contador real de jogadores, regra de crédito (EXP por dano, drop para quem deu mais dano).
+
+## 09/12/2026 · Fase 1 do Inferno
+- O plano e o roadmap estão no doc "Inferno · Plano e Roadmap" (claude.ai). Pilares aprovados.
+- Jogo idle em primeiro lugar: o automático roda com a aba escondida e é o modo principal.
+- Próximo: fase 2 (arte no Pixel Lab; a conta lukaskowaa@gmail.com está sem assinatura ativa) e o GDD curto da fatia vertical (economia, falas do tutorial).

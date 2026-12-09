@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Campo Inicial</title>
+<title>Inferno</title>
 <style>
-/* Campo Inicial · placeholder em preto e branco (a arte vem depois) */
+/* Inferno (nome provisório) · placeholder em preto e branco (a arte vem depois) */
 :root{color-scheme:light;--ui:#2b2b2b;--ui2:#1a1a1a;--hp:#22b14c;--mp:#2a5ad4;--xp:#f2c230}
 *{box-sizing:border-box;margin:0}
 html,body{height:100%;background:#000;color:#000;font:13px/1.3 ui-monospace,Menlo,Consolas,monospace;overflow:hidden;user-select:none}
@@ -51,7 +51,7 @@ canvas{display:block;width:100vw;height:100vh;outline:none;cursor:crosshair}
 .win.on{display:block}
 #sw{transform:translate(-150%,-55%)}#kw{transform:translate(-150%,-55%)}
 #iw{width:auto;transform:translate(5%,-55%)}#shw{width:auto;transform:translate(-105%,-55%)}
-#jw,#mw{width:min(560px,calc(100vw - 24px))}#gw{width:min(620px,calc(100vw - 24px))}
+#jw,#mw{width:min(560px,calc(100vw - 24px))}#gw{width:min(620px,calc(100vw - 24px))}#dlgt{white-space:pre-line}
 .gcard{border:2px solid #000;margin:10px;padding:8px 10px}.gcard.off{border-style:dashed;color:#777}.gcard h4{margin:0 0 4px;display:flex;justify-content:space-between;gap:8px}.gcard h4 span{font-weight:400;letter-spacing:2px}.gcard p{margin:2px 0;font-size:12px}.gcard button{margin-top:6px;border:2px solid #000;background:#fff;font:inherit;font-weight:700;cursor:pointer;padding:4px 10px}.gcard button:not(:disabled):hover{background:#000;color:#fff}
 #lowhp{position:fixed;inset:0;pointer-events:none;z-index:3;box-shadow:inset 0 0 90px 10px rgba(200,0,0,.55);opacity:0;display:none}#lowhp.on{display:block;animation:pulse 1s ease-in-out infinite}@keyframes pulse{0%,100%{opacity:.25}50%{opacity:1}}
 .ghost{position:fixed;z-index:20;pointer-events:none;opacity:.85}.it.dragging{opacity:.3}#mw{width:min(760px,calc(100vw - 24px))}
@@ -102,7 +102,7 @@ canvas{display:block;width:100vw;height:100vh;outline:none;cursor:crosshair}
 <div id="quest"></div>
 <div id="log"></div>
 <div id="tip"></div>
-<div id="start"><b>Campo Inicial</b>
+<div id="start"><b>Inferno</b>
   <small>WASD anda · clique ou segure para atacar na direção do mouse · Espaço: dodge (gasta mana)<br>Q poção de vida · E poção de mana · F fala com NPC · C atributos · K skills · I inventário · J missões · M mapa · Z caça sozinho</small>
   <button id="cont" type="button">Continuar</button><button id="novo" type="button">Novo jogo</button></div>
 
@@ -110,7 +110,7 @@ canvas{display:block;width:100vw;height:100vh;outline:none;cursor:crosshair}
 <div id="kw" class="win" role="dialog" aria-label="Skills"><header><span>SKILLS</span><button data-close="kw" type="button" aria-label="Fechar">×</button></header><div id="kwb"></div></div>
 <div id="iw" class="win" role="dialog" aria-label="Inventário"><header><span>INVENTÁRIO</span><button data-close="iw" type="button" aria-label="Fechar">×</button></header><div id="iwb"></div></div>
 <div id="jw" class="win" role="dialog" aria-label="Missões"><header><span>MISSÕES</span><button data-close="jw" type="button" aria-label="Fechar">×</button></header><div id="jwb"></div></div>
-<div id="gw" class="win" role="dialog" aria-label="Guia de Caçadas"><header><span>GUIA DE CAÇADAS</span><button data-close="gw" type="button" aria-label="Fechar">×</button></header><div id="gwb"></div></div>
+<div id="gw" class="win" role="dialog" aria-label="Virgílio"><header><span>VIRGÍLIO · OS CÍRCULOS</span><button data-close="gw" type="button" aria-label="Fechar">×</button></header><div id="gwb"></div></div>
 <div id="mw" class="win" role="dialog" aria-label="Mapa"><header><span>MAPA</span><button data-close="mw" type="button" aria-label="Fechar">×</button></header><div id="mwb"></div></div>
 <div id="shw" class="win" role="dialog" aria-label="Loja"><header><span id="shh">LOJA</span><button data-close="shw" type="button" aria-label="Fechar">×</button></header><div id="shb"></div></div>
 <div id="dlg" class="win" role="dialog" aria-label="Conversa"><header><span id="dlgh"></span><button data-close="dlg" type="button" aria-label="Fechar">×</button></header><p id="dlgt"></p><div id="dlgb"></div></div>
@@ -132,6 +132,7 @@ canvas{display:block;width:100vw;height:100vh;outline:none;cursor:crosshair}
 </div>
 <script src="js/data.js"></script>
 <script src="js/game.js"></script>
+<script src="js/render.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>

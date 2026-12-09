@@ -6,12 +6,16 @@
    ============================================================ */
 
 const BAL = {
-  // EXP para passar do nível n (índice = nível). Até o 15: curva por kills de Gosma (3 EXP).
-  xpTable: [0, 5, 8, 12, 17, 23, 30, 38, 47, 57, 68, 80, 93, 107, 122, 138].map(v => v * 3),
-  xpGrowth: 1.12,               // depois do nível 15, cada nível pede 12% a mais
+  // EXP para passar do nível n (índice = nível), montada a partir do TEMPO (ver plano):
+  // cap. 0 (1–10): ~15 min jogando; cap. 1 (10–30): ~7 dias com o automático ligado.
+  // 10→11 leva ~2 h e cada nível seguinte +13,5% (o 29 leva ~22 h). Conta: tempo × 14 mobs/min (medido no automático em simulação acelerada) × EXP do mob do mapa.
+  xpTable: [0, 15, 21, 27, 33, 36, 42, 48, 54, 60, ...Array.from({ length: 20 }, (_, i) => {
+    const lv = 10 + i, min = 120 * Math.pow(1.135, i), mobXp = lv < 17 ? 12 : lv < 24 ? 18 : 24;
+    return Math.round(min * 14 * mobXp / 10) * 10; })],
+  lvCap: 30,                    // nível máximo deste lançamento
   hpBase: 40, hpPerLv: 4, hpPerPt: 5,
   mpBase: 40, mpPerLv: 2,
-  regenHpBase: .01, regenHpPerPt: .006, oocDelay: 2,     // % da vida por segundo, fora de combate
+  regenHpBase: .01, regenHpPerPt: .006, oocDelay: 2, safeRegen: .06,   // área segura: descanso rápido (6%/s)     // % da vida por segundo, fora de combate
   regenMpBase: 1, regenMpPerPt: .8,                     // mana por segundo
   dashCost: 10, dashCostPerPt: 1, dashCd: .5, dashDist: 120, dashTime: .15,
   dmgEvery2Lv: 1, dmgPerPt: 1, critChance: .05, critMult: 1.6,
@@ -21,9 +25,10 @@ const BAL = {
   kbTouch: 60, kbLunge: 110, kbSword: 70, stunTouch: .18, stunLunge: .32,
   potNow: 10, potHot: 10, potHotT: 2, mpHeal: 20, potCd: 2, autoFlee: .30, autoBack: .80, lowHp: .30, magnet: 70, dropLife: 60,
   drop: { pot_hp: .04, pot_mp: .03, arma: .015, armadura: .03 },
-  deathXpLoss: .20, zoom: 1.25,
+  deathXpLoss: .05, zoom: 1.25,
   scrollChannel: 2.5, tpWait: 10,
   invW: 12, invH: 5, buyback: 10, shopSize: 12,
+  autoUnlockMap: 'm2',   // o automático libera ao chegar no Vestíbulo
   groupBonus: [0, 0, .12, .30, .40], groupWindow: 5   // para o online (ainda não usado)
 };
 
@@ -101,51 +106,53 @@ const BASES = {
 };
 const ilvlMult = il => 1 + Math.max(0, il - 7) * .06;   // itens de mapas mais altos são mais fortes
 
-// ---------- mobs (placeholders: a arte e os nomes vão mudar) ----------
+// ---------- mobs (nomes do Inferno; a arte ainda é placeholder) ----------
 // drop: tendência de arma do mob (a arma da sua classe ganha +15 pontos)
 const MOBT = {
-  gosma: { name: 'Gosma', lv: 1, hp: 60, touch: 10, lunge: 16, xp: 3, r: 11, gold: [1, 3], fill: '#fff', eye: '#000', drop: { espada: 1, arco: 1, adagas: 1 } },
-  escura: { name: 'Gosma Escura', lv: 7, hp: 95, touch: 12, lunge: 20, xp: 6, r: 13, gold: [2, 5], fill: '#4a4a4a', eye: '#fff', drop: { espada: 1, arco: 1, adagas: 2 } },
-  musgo: { name: 'Gosma de Musgo', lv: 12, hp: 160, touch: 17, lunge: 27, xp: 12, r: 13, gold: [4, 8], fill: '#9bb08f', eye: '#000', drop: { espada: 1, arco: 2, adagas: 1 } },
-  lodo: { name: 'Gosma de Lodo', lv: 17, hp: 230, touch: 21, lunge: 34, xp: 18, r: 14, gold: [6, 11], fill: '#7d6b55', eye: '#fff', drop: { espada: 2, arco: 1, adagas: 1 } },
-  lodo2: { name: 'Gosma do Lodo Fundo', lv: 22, hp: 310, touch: 26, lunge: 42, xp: 24, r: 15, gold: [8, 14], fill: '#4f4234', eye: '#fff', drop: { espada: 1, arco: 1, adagas: 2 } },
-  pedra: { name: 'Gosma de Pedra', lv: 27, hp: 400, touch: 30, lunge: 48, xp: 30, r: 15, gold: [10, 18], fill: '#9a9a9a', eye: '#000', drop: { espada: 2, arco: 1, adagas: 1 } },
-  rei: { name: 'Rei Gosma', lv: 10, hp: 1500, touch: 18, lunge: 40, xp: 0, r: 34, gold: [150, 150], fill: '#2a2a2a', eye: '#fff', boss: true, drop: { espada: 1, arco: 1, adagas: 1 } }
+  gosma: { name: 'Perdido', lv: 1, hp: 30, touch: 5, lunge: 8, xp: 3, r: 11, gold: [1, 3], fill: '#fff', eye: '#000', drop: { espada: 1, arco: 1, adagas: 1 } },
+  escura: { name: 'Porta-bandeira', lv: 6, hp: 55, touch: 7, lunge: 12, xp: 6, r: 13, gold: [2, 5], fill: '#4a4a4a', eye: '#fff', drop: { espada: 1, arco: 1, adagas: 2 } },
+  musgo: { name: 'Colados', lv: 12, hp: 160, touch: 17, lunge: 27, xp: 12, r: 13, gold: [4, 8], fill: '#9bb08f', eye: '#000', drop: { espada: 1, arco: 2, adagas: 1 } },
+  lodo: { name: 'Cata-vento', lv: 17, hp: 230, touch: 21, lunge: 34, xp: 18, r: 14, gold: [6, 11], fill: '#7d6b55', eye: '#fff', drop: { espada: 2, arco: 1, adagas: 1 } },
+  lodo2: { name: 'Espelho-de-bolso', lv: 22, hp: 310, touch: 26, lunge: 42, xp: 24, r: 15, gold: [8, 14], fill: '#4f4234', eye: '#fff', drop: { espada: 1, arco: 1, adagas: 2 } },
+  pedra: { name: 'Servo de Minos', lv: 27, hp: 400, touch: 30, lunge: 48, xp: 30, r: 15, gold: [10, 18], fill: '#9a9a9a', eye: '#000', drop: { espada: 2, arco: 1, adagas: 1 } },
+  loba: { name: 'A Loba', lv: 5, hp: 300, touch: 7, lunge: 14, xp: 0, r: 26, gold: [40, 40], fill: '#6b6b6b', eye: '#fff', boss: true, gift: 'esq', drop: { espada: 1, arco: 1, adagas: 1 } },
+  rei: { name: 'Caronte', lv: 10, hp: 700, touch: 12, lunge: 22, xp: 0, r: 34, gold: [150, 150], fill: '#2a2a2a', eye: '#fff', boss: true, drop: { espada: 1, arco: 1, adagas: 1 } },
+  minos: { name: 'Minos', lv: 30, hp: 9000, touch: 40, lunge: 75, xp: 0, r: 38, gold: [900, 900], fill: '#3a2440', eye: '#fff', boss: true, drop: { espada: 1, arco: 1, adagas: 1 } }
 };
 const BOSS = { lungeRange: 300, wind: .9, lungeSpeed: 640, lungeTime: .5, lungeCd: [2.2, 3.2], enrage: .2, enrageMult: 1.4, chase: 110, respawn: 180, lineW: 46 };
 
 // ---------- mapas ----------
 // cols: [x inicial, passo] · rows: linhas dos grupos · size(f): [mín, máx] por grupo conforme avança (f de 0 a 1)
 const MAPS = {
-  m1: { name: 'Campo Inicial', lv: '1-5', w: 4000, h: 1300, start: { x: 220, y: 650 }, safe: 700, mob: 'gosma', seed: 13, respawn: [90, 120],
-    cols: [950, 500], rows: [230, 650, 1070], size: f => f < .35 ? [1, 2] : [2, 3],
-    portals: [{ x: 3840, y: 650, to: 'm2', warn: 5, label: 'Trilha Sombria' }] },
-  m2: { name: 'Trilha Sombria', lv: '5-10', w: 4000, h: 1500, start: { x: 320, y: 750 }, safe: 650, mob: 'escura', seed: 5, respawn: [35, 55],
-    cols: [1050, 500], rows: [220, 590, 960, 1310], size: f => [2, 3],
-    npcs: [{ id: 'guarda', x: 460, y: 640 }],
-    portals: [{ x: 110, y: 750, to: 'm1', arrive: { x: 3640, y: 650 }, label: 'Campo Inicial' },
-              { x: 3880, y: 750, to: 'm3', needClass: true, label: 'Covil do Rei' }] },
-  m3: { name: 'Covil do Rei', lv: '10', w: 3000, h: 800, start: { x: 200, y: 400 }, safe: 400, mob: 'escura', seed: 21, respawn: [60, 90],
+  m1: { name: 'Selva Escura', lv: '1-5', w: 3600, h: 1300, start: { x: 220, y: 650 }, safe: 380, mob: 'gosma', seed: 13, respawn: [25, 40],
+    cols: [620, 420], rows: [300, 650, 1000], size: f => f < .35 ? [1, 2] : [2, 3], arena: { x: 3200, y: 650, r: 300 }, boss: 'loba',
+    portals: [{ x: 3460, y: 650, to: 'm2', needBoss: true, label: 'Vestíbulo' }] },
+  m2: { name: 'Vestíbulo dos Indiferentes', lv: '5-10', w: 3400, h: 1300, start: { x: 320, y: 650 }, safe: 450, mob: 'escura', seed: 5, respawn: [20, 35],
+    cols: [800, 420], rows: [250, 650, 1050], size: f => [2, 3],
+    npcs: [{ id: 'guarda', x: 470, y: 560 }],
+    portals: [{ x: 110, y: 650, to: 'm1', arrive: { x: 2900, y: 650 }, label: 'Selva Escura' },
+              { x: 3280, y: 650, to: 'm3', label: 'Margem do Aqueronte' }] },
+  m3: { name: 'Margem do Aqueronte', lv: '10', w: 3000, h: 800, start: { x: 200, y: 400 }, safe: 400, mob: 'escura', seed: 21, respawn: [60, 90],
     cols: [800, 450], rows: [250, 550], size: f => f < .6 ? [1, 2] : [0, 0], arena: { x: 2550, y: 400, r: 330 }, boss: 'rei',
-    portals: [{ x: 90, y: 400, to: 'm2', arrive: { x: 3700, y: 750 }, label: 'Trilha Sombria' },
-              { x: 2550, y: 400, to: 'vila', needBoss: true, label: 'Vila' }] },
-  vila: { name: 'Vila', lv: 'cidade', w: 1800, h: 1400, start: { x: 900, y: 1150 }, safe: 99999, city: true, seed: 3,
+    portals: [{ x: 90, y: 400, to: 'm2', arrive: { x: 3100, y: 650 }, label: 'Vestíbulo' },
+              { x: 2550, y: 400, to: 'vila', needBoss: true, label: 'Barca para o Limbo' }] },
+  vila: { name: 'Limbo', lv: 'base', w: 1800, h: 1400, start: { x: 900, y: 1150 }, safe: 99999, city: true, seed: 3,
     npcs: [{ id: 'mercador', x: 600, y: 700 }, { id: 'ferreiro', x: 1200, y: 700 }, { id: 'bau', x: 760, y: 560 },
            { id: 'quadro', x: 1040, y: 560 }, { id: 'guia', x: 900, y: 900 },
            { id: 'inst_guerreiro', x: 500, y: 420 }, { id: 'inst_cacador', x: 900, y: 360 }, { id: 'inst_ladino', x: 1300, y: 420 }],
     portals: [] },
-  bosque: { name: 'Bosque', lv: '10-15', w: 4200, h: 1400, start: { x: 260, y: 700 }, safe: 600, mob: 'musgo', seed: 31, respawn: [60, 90],
+  bosque: { name: 'Rochedo de Minos', lv: '10-17', w: 4200, h: 1400, start: { x: 260, y: 700 }, safe: 600, mob: 'musgo', seed: 31, respawn: [60, 90],
     cols: [950, 500], rows: [200, 560, 920, 1250], size: f => [2, 3],
-    portals: [{ x: 100, y: 700, to: 'vila', arrive: { x: 900, y: 1010 }, label: 'Vila' }] },
-  pantano1: { name: 'Pântano I', lv: '15-20', w: 4200, h: 1400, start: { x: 260, y: 700 }, safe: 600, mob: 'lodo', seed: 41, respawn: [60, 90],
+    portals: [{ x: 100, y: 700, to: 'vila', arrive: { x: 900, y: 1010 }, label: 'Limbo' }] },
+  pantano1: { name: 'Vendaval', lv: '17-24', w: 4200, h: 1400, start: { x: 260, y: 700 }, safe: 600, mob: 'lodo', seed: 41, respawn: [60, 90],
     cols: [950, 500], rows: [200, 560, 920, 1250], size: f => [2, 3],
-    portals: [{ x: 100, y: 700, to: 'vila', arrive: { x: 900, y: 1010 }, label: 'Vila' }] },
-  pantano2: { name: 'Pântano II', lv: '20-25', w: 4200, h: 1400, start: { x: 260, y: 700 }, safe: 600, mob: 'lodo2', seed: 51, respawn: [60, 90],
+    portals: [{ x: 100, y: 700, to: 'vila', arrive: { x: 900, y: 1010 }, label: 'Limbo' }] },
+  pantano2: { name: 'A Ruína', lv: '24-30', w: 4200, h: 1400, start: { x: 260, y: 700 }, safe: 600, mob: 'lodo2', seed: 51, respawn: [60, 90],
     cols: [950, 500], rows: [200, 560, 920, 1250], size: f => [2, 3],
-    portals: [{ x: 100, y: 700, to: 'vila', arrive: { x: 900, y: 1010 }, label: 'Vila' }] },
-  ruinas: { name: 'Ruínas', lv: '25-30', w: 4200, h: 1400, start: { x: 260, y: 700 }, safe: 600, mob: 'pedra', seed: 61, respawn: [60, 90],
-    cols: [950, 500], rows: [200, 560, 920, 1250], size: f => [2, 3],
-    portals: [{ x: 100, y: 700, to: 'vila', arrive: { x: 900, y: 1010 }, label: 'Vila' }] }
+    portals: [{ x: 100, y: 700, to: 'vila', arrive: { x: 900, y: 1010 }, label: 'Limbo' }] },
+  ruinas: { name: 'Trono de Minos', lv: '30', w: 3000, h: 800, start: { x: 200, y: 400 }, safe: 400, mob: 'pedra', seed: 61, respawn: [60, 90],
+    cols: [800, 450], rows: [250, 550], size: f => f < .6 ? [1, 2] : [0, 0], arena: { x: 2550, y: 400, r: 330 }, boss: 'minos',
+    portals: [{ x: 90, y: 400, to: 'vila', arrive: { x: 900, y: 1010 }, label: 'Limbo' }] }
 };
 // mapa-múndi (M): posição de cada mapa no desenho e ligações
 const WORLD = {
@@ -154,23 +161,23 @@ const WORLD = {
 };
 const LINKS = [['m1', 'm2'], ['m2', 'm3'], ['m3', 'vila'], ['vila', 'bosque'], ['vila', 'pantano1'], ['vila', 'pantano2'], ['vila', 'ruinas'], ['vila', 'cap2']];
 
-// ---------- Guia de Caçadas ----------
+// ---------- Virgílio (o guia das fases) ----------
 // como cada mapa entra na lista: 'visit' = chegar nele andando; número = nível mínimo
 const GUIDE = [
-  { id: 'm1', unlock: 'visit' }, { id: 'm2', unlock: 'visit', via: 'Campo Inicial' }, { id: 'm3', unlock: 'visit', via: 'Trilha Sombria' },
-  { id: 'bosque', unlock: 10 }, { id: 'pantano1', unlock: 15 }, { id: 'pantano2', unlock: 20 }, { id: 'ruinas', unlock: 25 },
-  { id: 'cap2', locked: 'Capítulo 2 · em breve' }
+  { id: 'm1', unlock: 'visit' }, { id: 'm2', unlock: 'visit', via: 'a Selva Escura' }, { id: 'm3', unlock: 'visit', via: 'o Vestíbulo' },
+  { id: 'bosque', unlock: 10 }, { id: 'pantano1', unlock: 17 }, { id: 'pantano2', unlock: 24 }, { id: 'ruinas', unlock: 30 },
+  { id: 'cap2', locked: '3º círculo, a Gula · em breve' }
 ];
 const STYLE_TXT = { bote: 'param e dão um bote em linha (faixa vermelha)', gruda: 'grudam em você e batem de perto antes do bote' };
 
 // ---------- NPCs ----------
 const NPCS = {
-  guarda: { name: 'Guarda da Trilha', look: 'guarda' },
-  mercador: { name: 'Mercador', look: 'm', intro: 'Sou o Mercador. Compro o que você trouxer da caça e vendo poções e pergaminhos de volta para a Vila. Vendeu sem querer? Eu guardo os últimos itens para você recomprar.', opens: 'mercador' },
+  guarda: { name: 'Virgílio', look: 'guarda' },
+  mercador: { name: 'Mercador', look: 'm', intro: 'Sou o Mercador. Compro o que você trouxer da caça e vendo poções e pergaminhos de volta para o Limbo. Vendeu sem querer? Eu guardo os últimos itens para você recomprar.', opens: 'mercador' },
   ferreiro: { name: 'Ferreiro', look: 'f', intro: 'Sou o Ferreiro. Tenho armas e equipamentos de todo tipo, e o estoque muda cada vez que você sobe de nível.', opens: 'ferreiro' },
   bau: { name: 'Baú', look: 'bau', intro: 'Seu baú pessoal. O que você guardar aqui fica seguro.', opens: 'bau' },
   quadro: { name: 'Quadro do Mercado', look: 'quadro', intro: 'O quadro do mercado entre jogadores (casa de leilão, taxa de 15%). Ele abre quando o jogo ficar online.' },
-  guia: { name: 'Guia de Caçadas', look: 'pedra', intro: 'Sou o Guia de Caçadas. Conheço cada mapa daqui até as Ruínas: o nível dos mobs, como eles atacam e o que costuma cair. Escolha um mapa liberado e eu te levo até lá, de graça.', opens: 'guia' },
+  guia: { name: 'Virgílio', look: 'pedra', intro: 'Daqui do Limbo eu te levo a cada círculo que você já pode enfrentar. Cada lugar tem o nível dos condenados, como eles atacam e o que costuma cair. Escolha e eu te guio até lá.', opens: 'guia' },
   inst_guerreiro: { name: 'Mestre Bruno', look: 'i', cls: 'guerreiro', intro: 'Sou Mestre Bruno, instrutor dos Guerreiros.' },
   inst_cacador: { name: 'Caçadora Iara', look: 'i', cls: 'cacador', intro: 'Sou Iara, instrutora dos Caçadores.' },
   inst_ladino: { name: 'Lis, a Sombra', look: 'i', cls: 'ladino', intro: 'Sou Lis, instrutora dos Ladinos.' }
@@ -179,16 +186,16 @@ const NPCS = {
 // ---------- missões ----------
 // texto por classe nas missões dos instrutores (todas as classes passam pelos mesmos mapas)
 const QUESTS = {
-  guarda: { giver: 'guarda', title: 'Limpar a Trilha', kill: 'escura', n: 65, reward: { xp: 171 }, desc: 'Elimine 65 Gosmas Escuras na Trilha Sombria e volte ao Guarda.' },
-  covil: { giver: 'guarda', title: 'O Rei Gosma', kill: 'rei', n: 1, reward: {}, desc: 'Atravesse o Covil do Rei e derrote o Rei Gosma. Depois siga para a Vila.' },
-  inst1: { giver: 'inst', lv: 10, title: 'Prova do Bosque', kill: 'musgo', n: 40, reward: { xp: 300, gold: 120 }, map: 'bosque',
-    desc: { guerreiro: 'Mostre que aguenta o tranco: derrote 40 Gosmas de Musgo no Bosque.', cacador: 'Treine a mira no Bosque: derrote 40 Gosmas de Musgo.', ladino: 'Aprenda a sumir entre as árvores: derrote 40 Gosmas de Musgo no Bosque.' } },
-  inst2: { giver: 'inst', lv: 15, title: 'Lama até os Joelhos', kill: 'lodo', n: 50, reward: { xp: 700, gold: 200 }, map: 'pantano1',
-    desc: { guerreiro: 'No Pântano a força decide: derrote 50 Gosmas de Lodo.', cacador: 'Mantenha distância no Pântano: derrote 50 Gosmas de Lodo.', ladino: 'Ataque e saia do Pântano antes que te prendam: derrote 50 Gosmas de Lodo.' } },
-  inst3: { giver: 'inst', lv: 20, title: 'O Fundo do Pântano', kill: 'lodo2', n: 60, reward: { xp: 1400, gold: 300 }, map: 'pantano2',
-    desc: { guerreiro: 'Vá até o fundo do Pântano: derrote 60 Gosmas do Lodo Fundo.', cacador: 'O fundo do Pântano é perigoso de perto: derrote 60 Gosmas do Lodo Fundo.', ladino: 'Desoriente e corte no fundo do Pântano: derrote 60 Gosmas do Lodo Fundo.' } },
-  inst4: { giver: 'inst', lv: 25, title: 'As Ruínas', kill: 'pedra', n: 70, reward: { xp: 2500, gold: 400 }, map: 'ruinas',
-    desc: { guerreiro: 'Quebre as Gosmas de Pedra das Ruínas: derrote 70.', cacador: 'Flechas contra pedra: derrote 70 Gosmas de Pedra nas Ruínas.', ladino: 'Ache as frestas das Gosmas de Pedra: derrote 70 nas Ruínas.' } },
-  job2: { giver: 'inst', lv: 30, title: 'O Próximo Caminho', kill: null, n: 0, reward: {}, desc: 'O 2º job ainda está sendo desenhado. Volte em breve.' }
+  guarda: { giver: 'guarda', title: 'Os Indiferentes', kill: 'escura', n: 15, reward: { xpFrac: .5 }, desc: 'Derrote 15 Porta-bandeiras no Vestíbulo e volte a Virgílio.' },
+  covil: { giver: 'guarda', title: 'A Barca de Caronte', kill: 'rei', n: 1, reward: {}, desc: 'Vá até a Margem do Aqueronte e vença Caronte. A barca te leva ao Limbo.' },
+  inst1: { giver: 'inst', lv: 10, title: 'O Rochedo de Minos', kill: 'musgo', n: 40, reward: { xpFrac: .3, gold: 120 }, map: 'bosque',
+    desc: { guerreiro: 'Os Colados giram presos para sempre. Mostre que aguenta o tranco: derrote 40 no Rochedo de Minos.', cacador: 'Treine a mira nos Colados do Rochedo de Minos: derrote 40.', ladino: 'Corte a fita que prende os Colados: derrote 40 no Rochedo de Minos.' } },
+  inst2: { giver: 'inst', lv: 17, title: 'Dentro do Vendaval', kill: 'lodo', n: 50, reward: { xpFrac: .3, gold: 200 }, map: 'pantano1',
+    desc: { guerreiro: 'Firme os pés contra o vento: derrote 50 Cata-ventos no Vendaval.', cacador: 'Atire contra o vento: derrote 50 Cata-ventos no Vendaval.', ladino: 'Use as rajadas a seu favor: derrote 50 Cata-ventos no Vendaval.' } },
+  inst3: { giver: 'inst', lv: 24, title: 'A Ruína', kill: 'lodo2', n: 60, reward: { xpFrac: .3, gold: 300 }, map: 'pantano2',
+    desc: { guerreiro: 'Quebre os Espelhos-de-bolso da Ruína: derrote 60.', cacador: 'Não deixe os Espelhos copiarem seus tiros: derrote 60 na Ruína.', ladino: 'Ataque pelas costas dos Espelhos: derrote 60 na Ruína.' } },
+  inst4: { giver: 'inst', lv: 29, title: 'Diante de Minos', kill: 'minos', n: 1, reward: { xpFrac: 1, gold: 400 }, map: 'ruinas',
+    desc: { guerreiro: 'Minos julga quem desce. Vá ao Trono de Minos e vença o juiz.', cacador: 'Minos julga quem desce. Vá ao Trono de Minos e vença o juiz.', ladino: 'Minos julga quem desce. Vá ao Trono de Minos e vença o juiz.' } },
+  job2: { giver: 'inst', lv: 30, title: 'O Próximo Círculo', kill: null, n: 0, reward: {}, desc: 'A Gula, o 3º círculo, ainda está sendo preparada. Volte em breve.' }
 };
 const INST_CHAIN = ['inst1', 'inst2', 'inst3', 'inst4', 'job2'];
